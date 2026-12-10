@@ -1,4 +1,4 @@
-# Design Document — Polymarket Paper Lab
+# Design Document: Polymarket Paper Lab
 
 Status: research tool, paper only. Updated 2026-12-10.
 Companion to the README. This doc records the architecture, the UI plan, and the
@@ -30,14 +30,14 @@ capture JSON
   -> App.tsx            sections + states
 ```
 
-- `domain/types.ts` — capture and replay contracts, defaults, gate thresholds.
-- `domain/fees.ts` — official taker fee `C x rate x p x (1-p)`; makers pay 0.
-- `domain/replay.ts` — the fill/exit model (section 3).
-- `domain/gate.ts` — never advances on one capture.
-- `domain/validate.ts` — rejects bad schema, duplicate ids, out-of-range prices.
-- `domain/format.ts` — money/shares/percent/UTC formatting.
-- `ui/*` — components, results table, method/sources.
-- `scripts/generate-sample.mjs` — deterministic synthetic capture (fixed seed).
+- `domain/types.ts`: capture and replay contracts, defaults, gate thresholds.
+- `domain/fees.ts`: official taker fee `C x rate x p x (1-p)`; makers pay 0.
+- `domain/replay.ts`: the fill/exit model (section 3).
+- `domain/gate.ts`: never advances on one capture.
+- `domain/validate.ts`: rejects bad schema, duplicate ids, out-of-range prices.
+- `domain/format.ts`: money/shares/percent/UTC formatting.
+- `ui/*`: components, results table, method/sources.
+- `scripts/generate-sample.mjs`: deterministic synthetic capture (fixed seed).
 
 Stack: Vite + React 19 + TypeScript, hand-rolled CSS tokens, lucide-react icons,
 Archivo Variable + IBM Plex Mono (Latin only). No backend, no chart library, no
@@ -133,7 +133,7 @@ observation from the research notes; **assumption** = model default;
 ## 7. Largest open question
 
 Whether two-sided quoting stays positive after costs across repeated,
-independent captures — and the true authenticated queue/fill latency that the
+independent captures, and the true authenticated queue/fill latency that the
 current unauthenticated measurements cannot establish. The next implementation
 step is the read-only collector that produces real `recorded` captures with
 per-window fee schedules and epoch/seq gap detection.

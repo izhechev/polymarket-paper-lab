@@ -251,7 +251,7 @@ function FragmentRow({ r, open, onToggle }: { r: WindowResult; open: boolean; on
         <td><ClassPill cls={r.windowClass} /></td>
         <td className="right num">{formatShares(r.upFilled)} / {formatShares(r.downFilled)}</td>
         <td className="right num">{formatShares(r.pairs)}</td>
-        <td className="right num">{residual > 0 ? formatShares(residual) : '—'}</td>
+        <td className="right num">{residual > 0 ? formatShares(residual) : '-'}</td>
         <td className="right"><Pnl value={r.net} /></td>
         <td>{r.outcome ? <Badge tone={r.outcome === 'UP' ? 'green' : 'red'}>{r.outcome}</Badge> : <span className="cell-sub">missing</span>}</td>
         <td>

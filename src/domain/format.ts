@@ -8,7 +8,7 @@ const compactFormatter = new Intl.NumberFormat('en-US', {
 })
 
 export function formatMoney(value: number, places = 2): string {
-  if (!Number.isFinite(value)) return '—'
+  if (!Number.isFinite(value)) return '-'
   if (places === 2) return moneyFormatter.format(value)
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: places,
@@ -17,7 +17,7 @@ export function formatMoney(value: number, places = 2): string {
 }
 
 export function formatSignedMoney(value: number): string {
-  if (!Number.isFinite(value)) return '—'
+  if (!Number.isFinite(value)) return '-'
   // Snap sub-half-cent values to zero so a tiny loss never renders "−0.00".
   if (Math.abs(value) < 0.005) return formatMoney(0)
   const sign = value > 0 ? '+' : '−'
@@ -25,30 +25,30 @@ export function formatSignedMoney(value: number): string {
 }
 
 export function formatShares(value: number): string {
-  if (!Number.isFinite(value)) return '—'
+  if (!Number.isFinite(value)) return '-'
   return new Intl.NumberFormat('en-US', {
     maximumFractionDigits: 2,
   }).format(value)
 }
 
 export function formatInt(value: number): string {
-  if (!Number.isFinite(value)) return '—'
+  if (!Number.isFinite(value)) return '-'
   return compactFormatter.format(value)
 }
 
 export function formatPct(value: number | null, places = 1): string {
-  if (value === null || !Number.isFinite(value)) return '—'
+  if (value === null || !Number.isFinite(value)) return '-'
   return `${(value * 100).toFixed(places)}%`
 }
 
 export function formatPrice(value: number | null, tickSize = 0.01): string {
-  if (value === null || !Number.isFinite(value)) return '—'
+  if (value === null || !Number.isFinite(value)) return '-'
   const places = tickSize >= 0.01 ? 2 : tickSize >= 0.001 ? 3 : 4
   return value.toFixed(places)
 }
 
 export function formatTick(tickSize: number): string {
-  if (!Number.isFinite(tickSize) || tickSize <= 0) return '—'
+  if (!Number.isFinite(tickSize) || tickSize <= 0) return '-'
   if (tickSize >= 0.01) return `${Math.round(tickSize * 100)}¢`
   if (tickSize >= 0.001) return `${(tickSize * 100).toFixed(1)}¢`
   if (tickSize >= 0.0001) return `${(tickSize * 100).toFixed(2)}¢`
@@ -56,7 +56,7 @@ export function formatTick(tickSize: number): string {
 }
 
 export function formatDurationMs(ms: number): string {
-  if (!Number.isFinite(ms)) return '—'
+  if (!Number.isFinite(ms)) return '-'
   if (ms < 1_000) return `${Math.round(ms)} ms`
   if (ms < 60_000) return `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)} s`
   const minutes = Math.round(ms / 60_000)
@@ -66,7 +66,7 @@ export function formatDurationMs(ms: number): string {
 
 export function formatUtc(iso: string, opts: { date?: boolean; seconds?: boolean } = {}): string {
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     day: '2-digit',
@@ -83,7 +83,7 @@ export function formatUtc(iso: string, opts: { date?: boolean; seconds?: boolean
 
 export function formatDateUtc(iso: string): string {
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     day: '2-digit',
@@ -94,7 +94,7 @@ export function formatDateUtc(iso: string): string {
 
 export function formatClockUtc(iso: string): string {
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     hour: '2-digit',

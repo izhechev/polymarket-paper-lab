@@ -269,7 +269,7 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
     id: 'low-queue',
     label: 'Low queue',
     direction: 'optimistic',
-    hint: 'Assumption: only 4 shares ahead. Optimistic — the public book has no queue rank.',
+    hint: 'Assumption: only 4 shares ahead. Optimistic. The public book has no queue rank.',
     patch: { queueAheadShares: 4 },
   },
   {

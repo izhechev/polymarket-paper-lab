@@ -34,7 +34,7 @@ const CLAIMS: Claim[] = [
   },
   {
     kind: 'verified',
-    claim: 'Scheduled, not yet confirmed live: NEX Dec 14; crypto taker delay 150 → 100 ms on Dec 18, 15:00–16:00 UTC.',
+    claim: 'Scheduled, not yet confirmed live: NEX Dec 14; crypto taker delay 150 → 100 ms on Dec 18, 15:00-16:00 UTC.',
     source: 'changelog/predictions (Dec 9 entry) · checked 2026-12-10',
   },
   {
@@ -144,7 +144,7 @@ export function MethodSources() {
         <CardHead title="Worked example" icon={<Calculator size={16} />} action={<ProvenanceTag kind="assumption" />} />
         <div className="card-body">
           <p className="field-hint" style={{ marginBottom: 12 }}>
-            Illustrative arithmetic derived from the engine — not data, not a result. Inputs: bid
+            Illustrative arithmetic derived from the engine, not data, not a result. Inputs: bid
             {' '}{WORKED_EXAMPLE.upBid} Up + {WORKED_EXAMPLE.downBid} Down, {WORKED_EXAMPLE.size} shares per side,
             exit at {WORKED_EXAMPLE.exitPrice}, taker rate {WORKED_EXAMPLE.feeRate}.
           </p>

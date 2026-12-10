@@ -673,7 +673,7 @@ function ReplaySection({
       <div className="card-body">
         <div className="provenance-line">
           <ProvenanceTag kind="assumption" />
-          <span>Every fill/exit input below is a model assumption, not a venue fact. The public book exposes price and size only — there is no queue rank.</span>
+          <span>Every fill/exit input below is a model assumption, not a venue fact. The public book exposes price and size only. There is no queue rank.</span>
         </div>
 
         <div className="preset-row">
@@ -817,7 +817,7 @@ function ResultsSection({
           <p className="field-hint" style={{ marginBottom: 14 }}>
             Assumption scenarios, not a confidence range. Both runs use the same capture and settings;
             only the queue multiplier differs (conservative doubles the estimated queue). Deltas are
-            neutral — the accent colour is brand, not an alarm.
+            neutral; the accent colour is brand, not an alarm.
           </p>
           <div className="compare-grid">
             <div className="compare-col">

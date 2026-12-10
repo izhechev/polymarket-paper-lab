@@ -94,21 +94,21 @@ same inputs always give the same result.
 Visual direction is **DORFic**: bright daylight, white/light-grey surfaces,
 orange-red accent, restrained blue, crisp 1px lines, a subtle tech grid. Sections:
 
-1. **Status / active experiment** — the question, gate state, capture source.
-2. **Capture** — 24-hour setup, coverage bar, missing/uncertain windows,
+1. **Status / active experiment**: the question, gate state, capture source.
+2. **Capture**: 24-hour setup, coverage bar, missing/uncertain windows,
    reconnects, sequence gaps, max feed gap.
-3. **Market** — tick, minimum order (USDC notional), per-market taker
+3. **Market**: tick, minimum order (USDC notional), per-market taker
    coefficient, live fee explainer.
-4. **Replay** — queue estimate, partial fills, base vs conservative (conservative
+4. **Replay**: queue estimate, partial fills, base vs conservative (conservative
    doubles the queue); tagged single-axis stress presets (Low queue / Slow cancel);
    advanced timing (grace, cancel latency, exit delay) in a collapsible panel that
    keeps its effective values visible. All inputs labelled as assumptions.
-5. **Results** — an always-on base-vs-conservative comparison strip (same windows,
+5. **Results**: an always-on base-vs-conservative comparison strip (same windows,
    neutral deltas, completion delta suppressed when denominators differ), net P&L,
    class counts, completion vs break-even (labelled modelled outputs), cash-flow
    breakdown, and a filterable window table with a worst-window jump, losses-only
    filter, and per-window fills/exits.
-6. **Method** — provenance table, a single-source engine-derived worked example
+6. **Method**: provenance table, a single-source engine-derived worked example
    (illustrative arithmetic, not data), official sources, scope and limitations.
 
 Realistic empty, loading, error and ready states. Invalid files show a precise
@@ -134,15 +134,15 @@ parser error. Sample data is always labelled.
 
 Official Polymarket docs, checked 2026-12-10:
 
-- Fees — https://docs.polymarket.com/trading/fees.md
-- Order lifecycle — https://docs.polymarket.com/concepts/order-lifecycle.md
-- Market making — https://docs.polymarket.com/trading/market-making.md
-- Real-time data — https://docs.polymarket.com/market-data/realtime-data.md
-- Market details — https://docs.polymarket.com/market-data/market-details.md
-- Resolution — https://docs.polymarket.com/concepts/resolution.md
-- Maker rebates — https://docs.polymarket.com/programs/maker-rebates.md
-- Predictions changelog — https://docs.polymarket.com/changelog/predictions.md
-- Docs index — https://docs.polymarket.com/llms.txt
+- Fees: https://docs.polymarket.com/trading/fees.md
+- Order lifecycle: https://docs.polymarket.com/concepts/order-lifecycle.md
+- Market making: https://docs.polymarket.com/trading/market-making.md
+- Real-time data: https://docs.polymarket.com/market-data/realtime-data.md
+- Market details: https://docs.polymarket.com/market-data/market-details.md
+- Resolution: https://docs.polymarket.com/concepts/resolution.md
+- Maker rebates: https://docs.polymarket.com/programs/maker-rebates.md
+- Predictions changelog: https://docs.polymarket.com/changelog/predictions.md
+- Docs index: https://docs.polymarket.com/llms.txt
 
 Dated measurements and the worked example come from the project research notes
 (see `docs/DESIGN.md`). Scheduled protocol changes (NEX Dec 14, taker delay
