@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, CircleDashed, Info, XCircle } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Info, XCircle } from 'lucide-react'
 import type { GateCheck, Provenance } from '@/domain/types'
 
 type Tone = 'accent' | 'blue' | 'green' | 'red' | 'amber' | 'grey' | 'teal'
@@ -17,6 +17,7 @@ const PROVENANCE_LABEL: Record<Provenance, string> = {
   verified: 'Verified',
   measured: 'Measured',
   assumption: 'Assumption',
+  modelled: 'Modelled',
   unknown: 'Unknown',
 }
 
@@ -30,12 +31,14 @@ export function Stat({
   sub,
   tone,
   icon,
+  tag,
 }: {
   label: string
   value: ReactNode
   sub?: ReactNode
   tone?: 'positive' | 'negative' | 'flat' | 'accent'
   icon?: ReactNode
+  tag?: Provenance
 }) {
   return (
     <div className="stat">
@@ -44,7 +47,41 @@ export function Stat({
         {label}
       </div>
       <div className={`stat-value num ${tone ?? ''}`}>{value}</div>
+      {tag && <div className="stat-tag"><ProvenanceTag kind={tag} /></div>}
       {sub && <div className="stat-sub">{sub}</div>}
+    </div>
+  )
+}
+
+/**
+ * A collapsible panel that keeps a summary line visible when closed, so
+ * consequential assumptions can never hide. Used for advanced timing.
+ */
+export function Collapsible({
+  title,
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  title: string
+  summary: ReactNode
+  defaultOpen?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="collapsible" data-open={open}>
+      <button
+        type="button"
+        className="collapsible-head"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <ChevronDown size={16} className="collapsible-chevron" />
+        <span className="collapsible-title">{title}</span>
+        <span className="collapsible-summary">{summary}</span>
+      </button>
+      {open && <div className="collapsible-body">{children}</div>}
     </div>
   )
 }

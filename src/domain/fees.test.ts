@@ -22,6 +22,13 @@ describe('takerFee', () => {
     expect(feePerShare(0.5, 0.05)).toBeGreaterThan(feePerShare(0.45, 0.05))
     expect(feePerShare(0.5, 0.05)).toBeCloseTo(0.0125, 10)
   })
+
+  it('rounds the charged fee to 5 decimal places', () => {
+    // 3 shares at 0.45: raw 0.037125 -> 0.03713 (5 dp).
+    expect(takerFee(3, 0.45, 0.05)).toBe(0.03713)
+    // A sub-0.00001 fee rounds to zero.
+    expect(takerFee(0.0001, 0.5, 0.05)).toBe(0)
+  })
 })
 
 describe('roundMoney', () => {

@@ -2,10 +2,12 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Bitcoin,
+  Bookmark,
   CheckCircle2,
   CircleDashed,
   Clock,
   Coins,
+  Columns2,
   Database,
   FileJson,
   FlaskConical,
@@ -25,10 +27,10 @@ import {
   Wallet,
 } from 'lucide-react'
 import type { Capture, GateState, ReplayRunKind, ReplaySettings } from '@/domain/types'
-import { DEFAULT_REPLAY_SETTINGS, ENGINE_VERSION } from '@/domain/types'
+import { DEFAULT_REPLAY_SETTINGS, ENGINE_VERSION, SCENARIO_PRESETS, activePreset, isDefaultSettings } from '@/domain/types'
 import { captureHealth, replayCapture } from '@/domain/replay'
 import { evaluateGate } from '@/domain/gate'
-import { feePerShare } from '@/domain/fees'
+import { feePerShare, takerFee } from '@/domain/fees'
 import { parseCaptureText } from '@/domain/validate'
 import {
   formatDateUtc,
@@ -46,10 +48,12 @@ import {
   Badge,
   Card,
   CardHead,
+  Collapsible,
   CoverageBar,
   ErrorBanner,
   GateCheckRow,
   NoticeBanner,
+  ProvenanceTag,
   RangeField,
   Section,
   Segmented,
@@ -252,7 +256,7 @@ export default function App() {
                 title="Paper results"
                 desc="Paired, one-sided and no-fill windows, excluded windows, exit costs and reserved cash. One capture is not a profitability claim."
               >
-                <ResultsSection summary={summary} runKind={runKind} />
+                <ResultsSection capture={capture} settings={settings} runKind={runKind} />
               </Section>
             </>
           )}
@@ -620,13 +624,14 @@ function MarketSection({ capture }: { capture: Capture }) {
           <div className="fee-live">
             <div className="kv"><span className="k">Per share at 0.45</span><span className="v">${feePerShare(0.45, rate).toFixed(5)}</span></div>
             <div className="kv"><span className="k">Per share at 0.50 (peak)</span><span className="v">${feePerShare(0.5, rate).toFixed(5)}</span></div>
-            <div className="kv"><span className="k">10 shares exiting at 0.45</span><span className="v">${(10 * feePerShare(0.45, rate)).toFixed(5)}</span></div>
+            <div className="kv"><span className="k">10 shares exiting at 0.45</span><span className="v">${takerFee(10, 0.45, rate).toFixed(5)}</span></div>
           </div>
         </div>
         <p className="field-hint" style={{ marginTop: 14 }}>
           The fee schedule is read per market (Gamma feesEnabled / feeSchedule or CLOB fd) and recorded
-          per window. Other crypto series use 0.01. Rebates and liquidity rewards are zero in the base
-          case; maker rebates start at $200k 30-day maker volume.
+          per window. Other crypto series use 0.01. Entry fills that rest and are taken are maker fills
+          (0 fee); exits against the book are taker. Rebates and liquidity rewards are zero in the base
+          case; maker rebates start at $200k 30-day maker volume. Charged fees round to 5 dp.
         </p>
       </div>
     </Card>
@@ -646,6 +651,14 @@ function ReplaySection({
   update: (patch: Partial<ReplaySettings>) => void
   onReset: () => void
 }) {
+  const preset = activePreset(settings)
+  const isDefault = isDefaultSettings(settings)
+  const timingModified =
+    settings.pairGraceMs !== DEFAULT_REPLAY_SETTINGS.pairGraceMs ||
+    settings.cancelLatencyMs !== DEFAULT_REPLAY_SETTINGS.cancelLatencyMs ||
+    settings.exitDelayMs !== DEFAULT_REPLAY_SETTINGS.exitDelayMs
+  const timingSummary = `${formatDurationMs(settings.pairGraceMs)} grace · ${formatDurationMs(settings.cancelLatencyMs)} cancel · ${formatDurationMs(settings.exitDelayMs)} exit${timingModified ? ' · modified' : ''}`
+
   return (
     <Card>
       <CardHead
@@ -658,14 +671,41 @@ function ReplaySection({
         }
       />
       <div className="card-body">
+        <div className="provenance-line">
+          <ProvenanceTag kind="assumption" />
+          <span>Every fill/exit input below is a model assumption, not a venue fact. The public book exposes price and size only — there is no queue rank.</span>
+        </div>
+
+        <div className="preset-row">
+          <span className="preset-label"><Bookmark size={13} /> Stress presets</span>
+          <button type="button" className="chip" aria-pressed={isDefault} onClick={onReset}>
+            Defaults
+          </button>
+          {SCENARIO_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="chip"
+              aria-pressed={preset?.id === p.id}
+              title={p.hint}
+              onClick={() => update({ ...DEFAULT_REPLAY_SETTINGS, ...p.patch })}
+            >
+              {p.label}
+              <span className={`preset-dir preset-${p.direction}`}>{p.direction === 'optimistic' ? 'optimistic' : 'pessimistic'}</span>
+            </button>
+          ))}
+          {!isDefault && !preset && <Badge tone="grey">Custom</Badge>}
+        </div>
+
         {runKind === 'conservative' && (
-          <div style={{ marginBottom: 16 }}>
+          <div style={{ margin: '4px 0 16px' }}>
             <NoticeBanner>
               Conservative run: the estimated queue ahead is doubled ({settings.queueAheadShares * 2} shares).
               Fills are harder to earn; this is the required pessimistic check.
             </NoticeBanner>
           </div>
         )}
+
         <div className="control-grid">
           <RangeField
             label="Queue ahead (estimate)"
@@ -677,51 +717,57 @@ function ReplaySection({
             display={`${settings.queueAheadShares} sh`}
             onChange={(v) => update({ queueAheadShares: v })}
           />
-          <RangeField
-            label="Pair grace period"
-            hint="After the first fill, how long the second side may complete the pair before a cancel is sent."
-            value={settings.pairGraceMs}
-            min={0}
-            max={30_000}
-            step={500}
-            display={formatDurationMs(settings.pairGraceMs)}
-            onChange={(v) => update({ pairGraceMs: v })}
-          />
-          <RangeField
-            label="Cancellation latency"
-            hint="Exchange latency after the cancel is sent. The other side cannot fill once it lands."
-            value={settings.cancelLatencyMs}
-            min={0}
-            max={2_000}
-            step={50}
-            display={formatDurationMs(settings.cancelLatencyMs)}
-            onChange={(v) => update({ cancelLatencyMs: v })}
-          />
-          <RangeField
-            label="Exit delay (taker)"
-            hint="Delay before sampling executable exit depth. Needs an after-delay snapshot or the window is excluded."
-            value={settings.exitDelayMs}
-            min={0}
-            max={1_000}
-            step={10}
-            display={formatDurationMs(settings.exitDelayMs)}
-            onChange={(v) => update({ exitDelayMs: v })}
-          />
           <Toggle
             label="Allow partial fills"
             hint="When off, a print must fill the whole remaining quote size or it does not fill at all."
             checked={settings.allowPartialFills}
             onChange={(v) => update({ allowPartialFills: v })}
           />
-          <div className="field">
-            <div className="field-label"><span>Engine</span></div>
-            <div className="field-hint">
-              Deterministic replay v{ENGINE_VERSION}. Pure function over the capture; same inputs give
-              the same result. Spread is counted once through execution prices.
-            </div>
-            <div style={{ marginTop: 8 }}>
-              <Badge tone="grey"><Timer size={12} /> {runKind === 'base' ? 'Base run' : 'Conservative run'}</Badge>
-            </div>
+        </div>
+
+        <Collapsible title="Advanced timing" summary={timingSummary}>
+          <div className="control-grid">
+            <RangeField
+              label="Pair grace period"
+              hint="After the first fill, how long the second side may complete the pair before a cancel is sent."
+              value={settings.pairGraceMs}
+              min={0}
+              max={30_000}
+              step={500}
+              display={formatDurationMs(settings.pairGraceMs)}
+              onChange={(v) => update({ pairGraceMs: v })}
+            />
+            <RangeField
+              label="Cancellation latency"
+              hint="Model assumption for exchange cancel latency. Not the 150 ms itode taker hold, which applies to marketable orders."
+              value={settings.cancelLatencyMs}
+              min={0}
+              max={2_000}
+              step={50}
+              display={formatDurationMs(settings.cancelLatencyMs)}
+              onChange={(v) => update({ cancelLatencyMs: v })}
+            />
+            <RangeField
+              label="Exit delay (taker)"
+              hint="Delay before sampling executable exit depth. Above 0 ms it excludes windows lacking an after-delay snapshot."
+              value={settings.exitDelayMs}
+              min={0}
+              max={1_000}
+              step={10}
+              display={formatDurationMs(settings.exitDelayMs)}
+              onChange={(v) => update({ exitDelayMs: v })}
+            />
+          </div>
+        </Collapsible>
+
+        <div className="field" style={{ marginTop: 16 }}>
+          <div className="field-label"><span>Engine</span></div>
+          <div className="field-hint">
+            Deterministic replay v{ENGINE_VERSION}. Pure function over the capture; same inputs give
+            the same result. Spread is counted once through execution prices.
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <Badge tone="grey"><Timer size={12} /> {runKind === 'base' ? 'Base run' : 'Conservative run'}</Badge>
           </div>
         </div>
       </div>
@@ -731,7 +777,19 @@ function ReplaySection({
 
 /* ---------------- results section ---------------- */
 
-function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof replayCapture>; runKind: ReplayRunKind }) {
+function ResultsSection({
+  capture,
+  settings,
+  runKind,
+}: {
+  capture: Capture
+  settings: ReplaySettings
+  runKind: ReplayRunKind
+}) {
+  const base = useMemo(() => replayCapture(capture, settings, 'base'), [capture, settings])
+  const cons = useMemo(() => replayCapture(capture, settings, 'conservative'), [capture, settings])
+  const summary = runKind === 'base' ? base : cons
+
   const tone = pnlTone(summary.net)
   const netCls = tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'flat'
   const belowBreakEven =
@@ -739,8 +797,51 @@ function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof repla
     summary.breakEvenCompletionRate !== null &&
     summary.completionRate < summary.breakEvenCompletionRate
 
+  // Completion deltas are only meaningful on the same denominator. If the two
+  // runs filled a different number of attempts, show n/a rather than a fake pp.
+  const sameDenom = base.filledAttempts === cons.filledAttempts && base.filledAttempts > 0
+  const completionDelta =
+    sameDenom && base.completionRate !== null && cons.completionRate !== null
+      ? `${((cons.completionRate - base.completionRate) * 100).toFixed(1)} pp`
+      : 'n/a'
+
   return (
     <div className="stack">
+      <Card>
+        <CardHead
+          title="Base vs conservative"
+          icon={<Columns2 size={16} />}
+          action={<Badge tone="grey">same {formatInt(base.windowsPresent)} windows</Badge>}
+        />
+        <div className="card-body">
+          <p className="field-hint" style={{ marginBottom: 14 }}>
+            Assumption scenarios, not a confidence range. Both runs use the same capture and settings;
+            only the queue multiplier differs (conservative doubles the estimated queue). Deltas are
+            neutral — the accent colour is brand, not an alarm.
+          </p>
+          <div className="compare-grid">
+            <div className="compare-col">
+              <div className="compare-run">Base</div>
+              <div className="compare-net num">{formatSignedMoney(base.net)}</div>
+              <div className="kv"><span className="k">Paired</span><span className="v">{formatInt(base.paired)}</span></div>
+              <div className="kv"><span className="k">Completion</span><span className="v">{formatPct(base.completionRate)} <span className="cell-sub">({base.paired}/{base.filledAttempts})</span></span></div>
+            </div>
+            <div className="compare-col">
+              <div className="compare-run">Conservative</div>
+              <div className="compare-net num">{formatSignedMoney(cons.net)}</div>
+              <div className="kv"><span className="k">Paired</span><span className="v">{formatInt(cons.paired)}</span></div>
+              <div className="kv"><span className="k">Completion</span><span className="v">{formatPct(cons.completionRate)} <span className="cell-sub">({cons.paired}/{cons.filledAttempts})</span></span></div>
+            </div>
+            <div className="compare-col compare-delta">
+              <div className="compare-run">Δ cons − base</div>
+              <div className="compare-net num">{formatSignedMoney(cons.net - base.net)}</div>
+              <div className="kv"><span className="k">Δ paired</span><span className="v">{formatInt(cons.paired - base.paired)}</span></div>
+              <div className="kv"><span className="k">Δ completion</span><span className="v">{completionDelta}{!sameDenom && <span className="cell-sub"> (denominators differ)</span>}</span></div>
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <Card>
         <div className="headline-net">
           <span className={`hn-value num ${netCls}`}>{formatSignedMoney(summary.net)}</span>
@@ -749,7 +850,7 @@ function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof repla
           </span>
           <div style={{ flex: 1 }} />
           <Badge tone={runKind === 'base' ? 'blue' : 'amber'}>
-            <TrendingUp size={12} /> {runKind === 'base' ? 'Base' : 'Conservative'}
+            <TrendingUp size={12} /> {runKind === 'base' ? 'Base' : 'Conservative'} feeds table
           </Badge>
         </div>
         <div className="card-body">
@@ -758,8 +859,8 @@ function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof repla
             <Stat label="One-sided" value={formatInt(summary.oneSided)} sub="directional exposure" tone="accent" />
             <Stat label="No fill" value={formatInt(summary.noFills)} sub="queue never cleared" />
             <Stat label="Excluded" value={formatInt(summary.excluded)} sub="uncertain / unpriceable" tone="negative" />
-            <Stat label="Completion" value={formatPct(summary.completionRate)} sub="paired / filled attempts" />
-            <Stat label="Break-even completion" value={formatPct(summary.breakEvenCompletionRate)} sub="illustrative, not observed" />
+            <Stat label="Completion" value={formatPct(summary.completionRate)} sub="paired / filled attempts" tag="modelled" />
+            <Stat label="Break-even completion" value={formatPct(summary.breakEvenCompletionRate)} sub="arithmetic, not observed" tag="modelled" />
             <Stat label="Peak reserved cash" value={`$${formatMoney(summary.peakReservedCash)}`} sub="both bids reserved" />
             <Stat label="Exit fees" value={`−$${formatMoney(summary.exitFees)}`} sub="taker fees on exits" tone="negative" />
           </div>
@@ -791,7 +892,8 @@ function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof repla
             <p className="section-desc" style={{ marginBottom: 12 }}>
               Completion is the share of filled attempts that completed both sides. Break-even
               completion is the rate at which average pair gains offset average one-sided losses in
-              this capture. It is arithmetic from these results, not an observed market rate.
+              this capture. Both are modelled outputs under the current assumptions, not observed
+              market rates.
             </p>
             {summary.completionRate !== null && summary.breakEvenCompletionRate !== null ? (
               <NoticeBanner>

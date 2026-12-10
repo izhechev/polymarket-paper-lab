@@ -38,7 +38,7 @@ capture JSON with **Attach capture JSON** (parsed in-browser; nothing uploaded).
 ```bash
 npm run typecheck  # tsc -b
 npm run lint       # oxlint
-npm test           # vitest (32 engine tests)
+npm test           # vitest (37 engine tests)
 npm run build      # production build to dist/
 npm run preview    # serve the build
 npm run sample     # regenerate public/sample-capture.json (fixed seed)
@@ -68,7 +68,8 @@ src/
     gate.ts          risk gate; never advances on one capture
     validate.ts      strict capture parser with precise error paths
     format.ts        money / shares / percent / UTC formatting
-    *.test.ts        32 tests over the rules above
+    example.ts       single-source worked example, derived from the engine
+    *.test.ts        37 tests over the rules above
   ui/
     components.tsx   badges, stats, controls, states, skeletons
     ResultsTable.tsx filterable, expandable per-window detail
@@ -98,11 +99,17 @@ orange-red accent, restrained blue, crisp 1px lines, a subtle tech grid. Section
    reconnects, sequence gaps, max feed gap.
 3. **Market** — tick, minimum order (USDC notional), per-market taker
    coefficient, live fee explainer.
-4. **Replay** — queue estimate, pair grace, cancel latency, exit delay, partial
-   fills, base vs conservative (conservative doubles the queue).
-5. **Results** — net P&L, class counts, completion vs break-even, cash-flow
-   breakdown, filterable window table with per-window fills/exits.
-6. **Method** — provenance table, official sources, scope and limitations.
+4. **Replay** — queue estimate, partial fills, base vs conservative (conservative
+   doubles the queue); tagged single-axis stress presets (Low queue / Slow cancel);
+   advanced timing (grace, cancel latency, exit delay) in a collapsible panel that
+   keeps its effective values visible. All inputs labelled as assumptions.
+5. **Results** — an always-on base-vs-conservative comparison strip (same windows,
+   neutral deltas, completion delta suppressed when denominators differ), net P&L,
+   class counts, completion vs break-even (labelled modelled outputs), cash-flow
+   breakdown, and a filterable window table with a worst-window jump, losses-only
+   filter, and per-window fills/exits.
+6. **Method** — provenance table, a single-source engine-derived worked example
+   (illustrative arithmetic, not data), official sources, scope and limitations.
 
 Realistic empty, loading, error and ready states. Invalid files show a precise
 parser error. Sample data is always labelled.

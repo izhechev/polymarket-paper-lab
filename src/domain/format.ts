@@ -18,7 +18,9 @@ export function formatMoney(value: number, places = 2): string {
 
 export function formatSignedMoney(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  // Snap sub-half-cent values to zero so a tiny loss never renders "−0.00".
+  if (Math.abs(value) < 0.005) return formatMoney(0)
+  const sign = value > 0 ? '+' : '−'
   return `${sign}${formatMoney(Math.abs(value))}`
 }
 
@@ -110,7 +112,8 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function pnlTone(value: number): 'positive' | 'negative' | 'flat' {
-  if (value > 0.0000001) return 'positive'
-  if (value < -0.0000001) return 'negative'
+  // Match the 2-decimal display: sub-half-cent values read as flat.
+  if (value >= 0.005) return 'positive'
+  if (value <= -0.005) return 'negative'
   return 'flat'
 }

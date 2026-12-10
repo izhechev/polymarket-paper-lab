@@ -508,6 +508,68 @@ table.data td.right { text-align: right; }
 .footer-text { font-size: 12.5px; color: var(--text-3); max-width: 64ch; }
 .footer-links { display: flex; gap: 16px; font-size: 12.5px; }
 
+/* ---------- provenance line / modelled tag ---------- */
+.tag-modelled { background: var(--blue-soft); color: var(--blue-ink); border-color: #d3e0fd; }
+.stat-tag { margin-top: 7px; }
+.provenance-line {
+  display: flex; gap: 9px; align-items: flex-start;
+  padding: 10px 13px; border-radius: var(--r);
+  background: var(--amber-soft); border: 1px solid #f1dcb4;
+  font-size: 12.5px; color: #7c4a0a; margin-bottom: 16px;
+}
+.provenance-line .tag { flex: none; margin-top: 1px; }
+
+/* ---------- presets ---------- */
+.preset-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.preset-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-3); font-family: var(--font-mono); margin-right: 2px;
+}
+.preset-dir {
+  font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  margin-left: 6px; padding: 1px 5px; border-radius: 4px;
+}
+.preset-optimistic { background: var(--green-soft); color: var(--green); }
+.preset-pessimistic { background: var(--amber-soft); color: var(--amber); }
+.chip[aria-pressed='true'] .preset-optimistic { background: rgba(255,255,255,0.18); color: #d6f5e0; }
+.chip[aria-pressed='true'] .preset-pessimistic { background: rgba(255,255,255,0.18); color: #fbe6c8; }
+
+/* ---------- collapsible ---------- */
+.collapsible { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); margin-top: 4px; }
+.collapsible-head {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: transparent; border: none; text-align: left;
+}
+.collapsible-chevron { color: var(--text-3); transition: transform 0.15s; flex: none; }
+.collapsible[data-open='true'] .collapsible-chevron { transform: rotate(180deg); }
+.collapsible-title { font-size: 13.5px; font-weight: 640; color: var(--text); }
+.collapsible-summary { margin-left: auto; font-size: 12px; color: var(--text-2); font-family: var(--font-mono); text-align: right; }
+.collapsible-body { padding: 6px 14px 16px; border-top: 1px solid var(--border); }
+
+/* ---------- compare strip ---------- */
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.compare-col { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); padding: 13px 15px; }
+.compare-delta { background: var(--surface); border-style: dashed; }
+.compare-run { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); font-family: var(--font-mono); }
+.compare-net { font-size: 22px; font-weight: 680; letter-spacing: -0.02em; margin: 6px 0 10px; color: var(--text); }
+.compare-delta .compare-net { color: var(--text-2); }
+
+/* ---------- table toolbar extras ---------- */
+.toolbar-divider { width: 1px; height: 22px; background: var(--border-strong); flex: none; }
+.chip-action { display: inline-flex; align-items: center; gap: 6px; }
+.chip-action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- worked example ---------- */
+.worked-example { display: flex; flex-direction: column; gap: 8px; }
+.we-line {
+  display: flex; justify-content: space-between; gap: 16px; align-items: baseline;
+  padding: 9px 13px; border: 1px dashed var(--border-strong); border-radius: var(--r);
+  background: var(--surface-2); flex-wrap: wrap;
+}
+.we-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.we-math { font-family: var(--font-mono); font-size: 12.5px; color: var(--text); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 980px) {
   .grid-2, .load-panel, .control-grid { grid-template-columns: 1fr; }
@@ -528,4 +590,7 @@ table.data td.right { text-align: right; }
   .header-badges .badge-hide-sm { display: none; }
   .headline-net .hn-value { font-size: 28px; }
   .section-title { font-size: 17px; }
+  .compare-grid { grid-template-columns: 1fr; }
+  .collapsible-head { flex-wrap: wrap; }
+  .collapsible-summary { margin-left: 26px; width: 100%; text-align: left; }
 }

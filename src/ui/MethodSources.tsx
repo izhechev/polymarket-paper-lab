@@ -1,5 +1,8 @@
-import { BookOpen, ExternalLink, ShieldAlert } from 'lucide-react'
+import { BookOpen, Calculator, ExternalLink, ShieldAlert } from 'lucide-react'
 import type { Provenance } from '@/domain/types'
+import { WORKED_EXAMPLE } from '@/domain/example'
+import { takerFee } from '@/domain/fees'
+import { formatMoney, formatPct } from '@/domain/format'
 import { ProvenanceTag, Card, CardHead } from './components'
 
 interface Claim {
@@ -66,8 +69,8 @@ const CLAIMS: Claim[] = [
   },
   {
     kind: 'assumption',
-    claim: 'Illustrative break-even completion ≈ 72.4% (one 0.52375 loss consumes 2.62 pair gains of 0.20). Explicitly not an observed rate.',
-    source: 'Design note worked example (arithmetic, not data)',
+    claim: `Illustrative break-even completion ≈ ${formatPct(WORKED_EXAMPLE.breakEvenCompletion)} (one ${formatMoney(Math.abs(WORKED_EXAMPLE.oneSidedLoss), 5)} loss consumes ${WORKED_EXAMPLE.gainsPerLoss?.toFixed(2)} pair gains of ${formatMoney(WORKED_EXAMPLE.pairGain)}). Explicitly not an observed rate.`,
+    source: 'Worked example derived from the engine (arithmetic, not data)',
   },
   {
     kind: 'unknown',
@@ -133,6 +136,31 @@ export function MethodSources() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="Worked example" icon={<Calculator size={16} />} action={<ProvenanceTag kind="assumption" />} />
+        <div className="card-body">
+          <p className="field-hint" style={{ marginBottom: 12 }}>
+            Illustrative arithmetic derived from the engine — not data, not a result. Inputs: bid
+            {' '}{WORKED_EXAMPLE.upBid} Up + {WORKED_EXAMPLE.downBid} Down, {WORKED_EXAMPLE.size} shares per side,
+            exit at {WORKED_EXAMPLE.exitPrice}, taker rate {WORKED_EXAMPLE.feeRate}.
+          </p>
+          <div className="worked-example">
+            <div className="we-line">
+              <span className="we-label">Both sides fill &amp; merge</span>
+              <span className="we-math">{WORKED_EXAMPLE.size} × (1 − {WORKED_EXAMPLE.upBid} − {WORKED_EXAMPLE.downBid}) = +{formatMoney(WORKED_EXAMPLE.pairGain)}</span>
+            </div>
+            <div className="we-line">
+              <span className="we-label">One side exits at {WORKED_EXAMPLE.exitPrice}</span>
+              <span className="we-math">{formatMoney(WORKED_EXAMPLE.size * WORKED_EXAMPLE.exitPrice)} − {formatMoney(takerFee(WORKED_EXAMPLE.size, WORKED_EXAMPLE.exitPrice, WORKED_EXAMPLE.feeRate), 5)} fee − {formatMoney(WORKED_EXAMPLE.size * WORKED_EXAMPLE.upBid)} = {formatMoney(WORKED_EXAMPLE.oneSidedLoss, 5)}</span>
+            </div>
+            <div className="we-line">
+              <span className="we-label">Break-even completion</span>
+              <span className="we-math">≈ {formatPct(WORKED_EXAMPLE.breakEvenCompletion)} · one loss consumes {WORKED_EXAMPLE.gainsPerLoss?.toFixed(2)} pair gains</span>
+            </div>
           </div>
         </div>
       </Card>

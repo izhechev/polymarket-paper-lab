@@ -15,7 +15,7 @@ export type WindowHealthStatus = 'ok' | 'uncertain'
 export type ReplayRunKind = 'base' | 'conservative'
 export type WindowClass = 'paired' | 'one-sided' | 'none' | 'excluded'
 
-export type Provenance = 'verified' | 'measured' | 'assumption' | 'unknown'
+export type Provenance = 'verified' | 'measured' | 'assumption' | 'modelled' | 'unknown'
 
 export interface DepthLevel {
   price: number
@@ -248,3 +248,63 @@ export const GATE = {
   maxUncertainShare: 0.05,
   minFilledAttempts: 30,
 } as const
+
+/**
+ * Single-axis stress presets. Each changes ONE assumption from the defaults
+ * and is tagged with its direction. They apply settings only (never a run
+ * kind), so they cannot collide with the base/conservative run concept.
+ * "Low queue" is optimistic: the public book exposes price and size only,
+ * with no queue rank, so a low queue-ahead is an assumption, not a regime.
+ */
+export interface ScenarioPreset {
+  id: string
+  label: string
+  direction: 'optimistic' | 'pessimistic'
+  hint: string
+  patch: Partial<ReplaySettings>
+}
+
+export const SCENARIO_PRESETS: ScenarioPreset[] = [
+  {
+    id: 'low-queue',
+    label: 'Low queue',
+    direction: 'optimistic',
+    hint: 'Assumption: only 4 shares ahead. Optimistic — the public book has no queue rank.',
+    patch: { queueAheadShares: 4 },
+  },
+  {
+    id: 'slow-cancel',
+    label: 'Slow cancel',
+    direction: 'pessimistic',
+    hint: 'Assumption: 1000 ms cancellation latency. Pessimistic stress on the one-sided exit.',
+    patch: { cancelLatencyMs: 1_000 },
+  },
+]
+
+/** True when settings equal the defaults (no preset, no manual edit). */
+export function isDefaultSettings(s: ReplaySettings): boolean {
+  return (
+    s.queueAheadShares === DEFAULT_REPLAY_SETTINGS.queueAheadShares &&
+    s.pairGraceMs === DEFAULT_REPLAY_SETTINGS.pairGraceMs &&
+    s.cancelLatencyMs === DEFAULT_REPLAY_SETTINGS.cancelLatencyMs &&
+    s.exitDelayMs === DEFAULT_REPLAY_SETTINGS.exitDelayMs &&
+    s.allowPartialFills === DEFAULT_REPLAY_SETTINGS.allowPartialFills
+  )
+}
+
+/** The preset whose patch fully matches the current settings, if any. */
+export function activePreset(s: ReplaySettings): ScenarioPreset | null {
+  for (const p of SCENARIO_PRESETS) {
+    const merged = { ...DEFAULT_REPLAY_SETTINGS, ...p.patch }
+    if (
+      merged.queueAheadShares === s.queueAheadShares &&
+      merged.pairGraceMs === s.pairGraceMs &&
+      merged.cancelLatencyMs === s.cancelLatencyMs &&
+      merged.exitDelayMs === s.exitDelayMs &&
+      merged.allowPartialFills === s.allowPartialFills
+    ) {
+      return p
+    }
+  }
+  return null
+}

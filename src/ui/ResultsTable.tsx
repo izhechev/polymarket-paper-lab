@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Crosshair, Filter } from 'lucide-react'
 import type { ReplaySummary, WindowClass, WindowResult } from '@/domain/types'
-import { formatClockUtc, formatMoney, formatPrice, formatShares, formatSignedMoney, pnlTone } from '@/domain/format'
+import { formatClockUtc, formatInt, formatMoney, formatPrice, formatShares, formatSignedMoney, pnlTone } from '@/domain/format'
 import { Badge } from './components'
 
 const CLASS_LABEL: Record<WindowClass, string> = {
@@ -86,7 +86,12 @@ function DetailPanel({ r }: { r: WindowResult }) {
 
 export function ResultsTable({ summary }: { summary: ReplaySummary }) {
   const [filter, setFilter] = useState<Filter>('all')
+  const [lossesOnly, setLossesOnly] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
+  const pendingFocus = useRef<string | null>(null)
+
+  const scored = useMemo(() => summary.results.filter((r) => r.windowClass !== 'excluded'), [summary])
+  const losing = useMemo(() => scored.filter((r) => r.net < 0), [scored])
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: summary.results.length, paired: 0, 'one-sided': 0, none: 0, excluded: 0 }
@@ -94,10 +99,37 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
     return c
   }, [summary])
 
-  const rows = useMemo(
-    () => (filter === 'all' ? summary.results : summary.results.filter((r) => r.windowClass === filter)),
-    [summary, filter],
-  )
+  const rows = useMemo(() => {
+    let list = filter === 'all' ? summary.results : summary.results.filter((r) => r.windowClass === filter)
+    if (lossesOnly) list = list.filter((r) => r.windowClass !== 'excluded' && r.net < 0)
+    return list
+  }, [summary, filter, lossesOnly])
+
+  // After a worst-window jump, scroll the row into view and focus its toggle.
+  // The pending id lives in a ref so the effect synchronizes with the DOM
+  // without triggering a cascading setState render. Respects reduced-motion.
+  useEffect(() => {
+    const id = pendingFocus.current
+    if (!id) return
+    pendingFocus.current = null
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const row = document.getElementById(`row-${id}`)
+    row?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    document.getElementById(`row-toggle-${id}`)?.focus({ preventScroll: true })
+  }, [expanded, filter, lossesOnly])
+
+  const jumpToWorst = () => {
+    if (scored.length === 0) return
+    // Lowest net among scored rows; deterministic tie-break by id.
+    let worst = scored[0]!
+    for (const r of scored) {
+      if (r.net < worst.net || (r.net === worst.net && r.id < worst.id)) worst = r
+    }
+    pendingFocus.current = worst.id
+    setFilter('all')
+    setLossesOnly(false)
+    setExpanded(worst.id)
+  }
 
   const filters: { value: Filter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -106,6 +138,11 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
     { value: 'none', label: 'No fill' },
     { value: 'excluded', label: 'Excluded' },
   ]
+
+  const emptyMessage =
+    lossesOnly && losing.length === 0
+      ? 'No losing windows in this run.'
+      : 'No windows match these filters.'
 
   return (
     <div className="card">
@@ -116,16 +153,36 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
               key={f.value}
               type="button"
               className="chip"
-              aria-pressed={filter === f.value}
-              onClick={() => setFilter(f.value)}
+              aria-pressed={filter === f.value && !lossesOnly}
+              onClick={() => { setFilter(f.value); setLossesOnly(false) }}
             >
               {f.label}
               <span className="chip-count">{counts[f.value]}</span>
             </button>
           ))}
         </div>
+        <span className="toolbar-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="chip chip-action"
+          aria-pressed={lossesOnly}
+          onClick={() => { setLossesOnly((v) => !v); setFilter('all') }}
+          title="Show only scored windows with net after fees below zero"
+        >
+          <Filter size={12} /> Losses only
+          <span className="chip-count">{losing.length}/{scored.length}</span>
+        </button>
+        <button
+          type="button"
+          className="chip chip-action"
+          onClick={jumpToWorst}
+          disabled={scored.length === 0}
+          title="Jump to the lowest-net scored window. An inspection aid, not a verdict."
+        >
+          <Crosshair size={12} /> Worst window
+        </button>
         <div style={{ flex: 1 }} />
-        <span className="cell-sub">{rows.length} shown · click a row for detail</span>
+        <span className="cell-sub">{formatInt(rows.length)} shown · {formatInt(scored.length)} scored · inspection aid, not a verdict</span>
       </div>
       <div className="table-scroll">
         <table className="data">
@@ -158,7 +215,7 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
               <tr>
                 <td colSpan={9}>
                   <div className="empty" style={{ padding: 32 }}>
-                    <div className="empty-sub">No windows in this class.</div>
+                    <div className="empty-sub">{emptyMessage}</div>
                   </div>
                 </td>
               </tr>
@@ -174,10 +231,11 @@ function FragmentRow({ r, open, onToggle }: { r: WindowResult; open: boolean; on
   const residual = r.residualUp + r.residualDown
   return (
     <>
-      <tr className={`row-main${open ? ' is-open' : ''}`} onClick={onToggle}>
+      <tr id={`row-${r.id}`} className={`row-main${open ? ' is-open' : ''}`} onClick={onToggle}>
         <td>
           <button
             type="button"
+            id={`row-toggle-${r.id}`}
             className="row-toggle"
             aria-expanded={open}
             aria-label={`${open ? 'Collapse' : 'Expand'} window ${formatClockUtc(r.startsAt)}`}

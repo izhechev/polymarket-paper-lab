@@ -63,6 +63,7 @@ Rules implemented in `replay.ts`, each covered by a test:
 8. Unsold residual settles at 1 if it matches the official outcome, else 0.
 9. Spread counted once: `pairs x (1 - upBid - downBid)`.
 10. Net = pairs + exitProceeds + settlementProceeds - exitFees - entryCost.
+    Entry (maker) fills pay no fee; exits are taker. Charged fees round to 5 dp.
 11. Conservative run doubles the queue ahead. Required, not optional.
 12. Exclusions: uncertain feed, missing outcome, zero/invalid quote, missing
     after-delay depth for a delayed exit.
