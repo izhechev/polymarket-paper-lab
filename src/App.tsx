@@ -322,7 +322,7 @@ function Header({ status, isSample }: { status: Status; isSample: boolean }) {
           {status === 'ready' && (
             <span className="badge-hide-sm">
               <Badge tone={isSample ? 'amber' : 'blue'} dot>
-                {isSample ? 'Sample data' : 'Recorded'}
+                {isSample ? 'Synthetic sample' : 'Recorded'}
               </Badge>
             </span>
           )}
@@ -341,12 +341,9 @@ function Hero({ gateState, capture, status }: { gateState: GateState | null; cap
       <div className="hero-kicker">
         <Activity size={14} /> Active experiment
       </div>
-      <h1 className="hero-title">Does two-sided BTC 5-minute quoting survive real costs?</h1>
+      <h1 className="hero-title">Can the spread cover the exit?</h1>
       <p className="hero-question">
-        A paper market-making simulation that reserves cash for both bids, fills only after the queue
-        clears, merges equal Up/Down quantities, exits unmatched shares against executable bid depth
-        after a delay, and carries any residual to official settlement. The question is whether the
-        spread still pays after queue, partial fills, cancellation, fees and one-sided exits.
+        Replay both sides of a five-minute Bitcoin market. Compare paired fills with the cost of closing a single leg.
       </p>
       <div className="hero-meta">
         <Badge tone="accent">
@@ -371,8 +368,7 @@ function Hero({ gateState, capture, status }: { gateState: GateState | null; cap
       <div className="hero-note">
         <Wallet size={16} />
         <span>
-          Read-only and paper-only. No wallet, no order signing, no live trading, no private keys or
-          secrets. A single 24-hour capture cannot establish profitability.
+          Paper simulation only. A single 24-hour capture cannot establish profitability.
         </span>
       </div>
     </div>
@@ -404,9 +400,7 @@ function LoadCard({
             <Database size={16} /> Load a capture
           </div>
           <p className="section-desc" style={{ marginBottom: 16 }}>
-            The replay engine is a pure function over a capture JSON document. Start with the bundled
-            synthetic sample to explore the tool, or attach a recorded capture from the read-only
-            collector. Nothing is uploaded; parsing happens in your browser.
+            Explore the synthetic sample or open a recorded BTC capture. Your file is processed in this browser.
           </p>
           <div className="load-actions">
             <button type="button" className="btn btn-primary" onClick={onSample}>
@@ -432,7 +426,7 @@ function LoadCard({
           <FileJson size={26} />
           <div className="dropzone-title">Drop a capture here</div>
           <div className="dropzone-sub">
-            schema 0.1 · kind polymarket-paper-capture · family btc-5m. Invalid files show a precise error.
+            BTC five-minute capture · JSON schema 0.1
           </div>
         </div>
       </div>
@@ -809,25 +803,23 @@ function ResultsSection({
     <div className="stack">
       <Card>
         <CardHead
-          title="Base vs conservative"
+          title="Replay comparison"
           icon={<Columns2 size={16} />}
           action={<Badge tone="grey">same {formatInt(base.windowsPresent)} windows</Badge>}
         />
         <div className="card-body">
           <p className="field-hint" style={{ marginBottom: 14 }}>
-            Assumption scenarios, not a confidence range. Both runs use the same capture and settings;
-            only the queue multiplier differs (conservative doubles the estimated queue). Deltas are
-            neutral; the accent colour is brand, not an alarm.
+            The conservative replay doubles the estimated queue. Both runs use the same capture.
           </p>
           <div className="compare-grid">
-            <div className="compare-col">
-              <div className="compare-run">Base</div>
+            <div className="compare-col" data-selected={runKind === 'base'}>
+              <div className="compare-run">Base · net P&amp;L</div>
               <div className="compare-net num">{formatSignedMoney(base.net)}</div>
               <div className="kv"><span className="k">Paired</span><span className="v">{formatInt(base.paired)}</span></div>
               <div className="kv"><span className="k">Completion</span><span className="v">{formatPct(base.completionRate)} <span className="cell-sub">({base.paired}/{base.filledAttempts})</span></span></div>
             </div>
-            <div className="compare-col">
-              <div className="compare-run">Conservative</div>
+            <div className="compare-col" data-selected={runKind === 'conservative'}>
+              <div className="compare-run">Conservative · net P&amp;L</div>
               <div className="compare-net num">{formatSignedMoney(cons.net)}</div>
               <div className="kv"><span className="k">Paired</span><span className="v">{formatInt(cons.paired)}</span></div>
               <div className="kv"><span className="k">Completion</span><span className="v">{formatPct(cons.completionRate)} <span className="cell-sub">({cons.paired}/{cons.filledAttempts})</span></span></div>
@@ -844,9 +836,9 @@ function ResultsSection({
 
       <Card>
         <div className="headline-net">
-          <span className={`hn-value num ${netCls}`}>{formatSignedMoney(summary.net)}</span>
+          <strong>Window results</strong>
           <span className="hn-label">
-            net paper P&amp;L · {runKind} run · {formatInt(summary.windowsScored)} scored windows
+            {runKind} run · {formatInt(summary.windowsScored)} scored windows
           </span>
           <div style={{ flex: 1 }} />
           <Badge tone={runKind === 'base' ? 'blue' : 'amber'}>

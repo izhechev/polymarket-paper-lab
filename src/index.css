@@ -594,3 +594,96 @@ table.data td.right { text-align: right; }
   .collapsible-head { flex-wrap: wrap; }
   .collapsible-summary { margin-left: 26px; width: 100%; text-align: left; }
 }
+/* Daylit instrument housing, anodised edges and moulded orange lens. */
+:root { --r: 3px; --accent-ink: #9c3000; --text-3: #505a60; --border: #bec7cb; }
+body { background: linear-gradient(110deg,#e1e6e8,#fafbf9 48%,#e0e5e6) fixed; }
+.header { background: linear-gradient(#fff 40%,#edf0ef 94%,#bcc4c6); border-bottom: 3px solid #ff651a; }
+.brand-mark { border-radius: 50% 50% 50% 12%; background: linear-gradient(140deg,#a32d00,#cb4300 62%,#922200); }
+.hero { isolation:isolate; overflow:hidden; background: #f7f8f4; border: 1px solid #b2bcc0; border-radius: 4px 44px 4px 4px; padding: clamp(20px,4vw,55px); box-shadow: inset 0 2px white,0 3px 0 #b8c2c5; }
+.hero::after { content:''; position:absolute; inset:-25% -15% -40% 67%; transform:skewX(-24deg); opacity:1; background:linear-gradient(112deg,#bd3500 0%,#ff6514 17%,#ffa948 44%,#ff6514 47%,#f15007 48%,#ff842f 68%,#ec4d09 69%); border-left:8px solid white; box-shadow:-4px 0 #bcc5c7,-12px 0 white,-14px 0 #c6cdce; pointer-events:none; z-index:0; }
+.hero-title { font-size:clamp(35px,5vw,71px); letter-spacing:-.06em; line-height:.97; max-width:13ch; }
+.hero-question,.hero-note,.hero-meta { max-width:60%; }
+.hero-note { background:#fff; }
+.card { border-radius:3px; box-shadow:0 2px 0 #c0c8cb; min-width:0; }
+.card-head { background:linear-gradient(#fff,#e7ecec); border-top:1px solid #fff; }
+.section-head { border-bottom:2px solid #6d787c; padding-bottom:8px; }
+.section-kicker { color:#883000; }
+.section-title { font-size:clamp(22px,2.4vw,33px); letter-spacing:-.04em; }
+.compare-grid { gap:0; border:1px solid #aeb9bb; background:#e4e9e7; }
+.compare-col { border:0; border-radius:0; border-top:5px solid #9fa9aa; padding:clamp(12px,2vw,28px); background:linear-gradient(145deg,#fff,#edf1ed); }
+.compare-col[data-selected=true] { border-top-color:#fb5909; background:linear-gradient(150deg,#fff4d9,#ffe0ac); }
+.compare-delta { background:#edf0ef; }
+.compare-net { font:600 clamp(24px,3.8vw,52px)/1.2 var(--font-mono); letter-spacing:-.07em; }
+.stat-grid { gap:0; border-top:1px solid var(--border); }
+.stat { border:0; border-bottom:1px solid var(--border); border-radius:0; }
+.chip,.badge,.class-pill,.tag { border-radius:3px; }
+.toggle { align-self:flex-start; border:0; background:transparent; padding:4px 0; }
+.btn-primary { background:#a83a00; border-color:#873100; }
+:focus-visible { outline:3px solid #144fa1; outline-offset:2px; }
+@media(max-width:700px){.hero::after{left:92%}.hero-question,.hero-note,.hero-meta{max-width:92%}.compare-grid{grid-template-columns:1fr}.compare-net{font-size:30px}.compare-col{padding:10px 14px}.section-head,.headline-net{flex-wrap:wrap}}
+
+body { background:radial-gradient(ellipse at top right,#ffd984,transparent 58%),linear-gradient(120deg,#fff3ca,#fffdf3 55%,#ffe4a8) fixed; }
+.header,.card-head { background:linear-gradient(#fffef5,#fff0c1 49%,#ffe4a0 50%,#fff5d5); }
+.hero { background:linear-gradient(90deg,rgba(255,251,226,.96),rgba(255,249,220,.76) 42%,transparent 65%),url('/citrus.jpg') center/cover; border-color:#cd9a39; border-radius:20px 50px 20px 20px; box-shadow:inset 0 2px #fff9db,0 3px 8px #9a5d122c; }
+.hero::after { display:none; }
+.hero-note { background:#fff9e6; }
+.brand-mark,.btn-primary { background:linear-gradient(#b64a00,#993000 50%,#8c2800 51%,#a63c00); box-shadow:inset 0 1px #ffcf7d; border-radius:12px; }
+.card { background:#fffdf6; border-color:#d6bb86; box-shadow:0 2px 6px #86501417; }
+.compare-col[data-selected=true] { background:linear-gradient(#fff9de,#ffd16c); }
+.section-head { border-color:#bc761d; }
+@media(max-width:700px){.hero{background:linear-gradient(0deg,#fff8df 45%,rgba(255,248,223,.93) 68%,transparent 88%),url('/citrus.jpg') top right/auto 55% no-repeat,#fff8df;padding-top:120px}.hero-question,.hero-note,.hero-meta{max-width:100%}}
+
+/* Aquarium artwork sits behind the workspace, never behind table values. */
+:root {
+  --bg: #fff3cc;
+  --surface: #fffef7;
+  --surface-2: #fff9e9;
+  --surface-3: #f7eed6;
+  --text: #302418;
+  --text-2: #5d4c38;
+  --text-3: #655039;
+  --border: #d7be90;
+  --maxw: 1192px;
+}
+body { background: #ffe6a9; }
+.shell { position: relative; isolation: isolate; }
+.shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #ffe6a9 url('/citrus-aquarium.jpg') center / cover no-repeat;
+}
+.main { padding-top: clamp(16px, 2.8vw, 48px); }
+.hero {
+  border: 1px solid #fff3bc;
+  border-radius: 30px 64px 32px 32px;
+  padding: clamp(26px, 4vw, 60px);
+  background: linear-gradient(95deg, #fff8df 2%, rgba(255,249,225,.93) 24%, rgba(255,240,172,.35) 49%, transparent 62%), url('/citrus.jpg') center / cover;
+  box-shadow: inset 0 3px 1px white, inset 0 -3px 1px #e6a438, 0 0 0 1px #b47021, 0 10px 24px #924a0029;
+}
+.hero-title { font-weight: 770; letter-spacing: -.065em; color: #482714; text-shadow: 0 1px white; }
+.hero-question { max-width: min(45%, 46ch); color: #503823; }
+.hero-note { width: fit-content; color: #513822; background: #fff9e8ef; border-radius: 9px; }
+.section-head {
+  position: relative;
+  padding: 18px 22px;
+  background: linear-gradient(97deg, #fffaf0 0%, #fff3cf 75%, #ffdf97 100%);
+  border: 1px solid #bd8f42;
+  border-radius: 18px 38px 8px 8px;
+  box-shadow: inset 0 2px #fffef2, inset 0 -2px #f4cd7b;
+}
+.section-kicker { color: #814008; }
+.card { border-radius: 12px; box-shadow: 0 3px 7px #7f490e22; }
+.card-head { border-radius: 12px 12px 0 0; }
+.footer { background: #fff8e4; }
+@media (max-width: 700px) {
+  .hero {
+    padding: 145px 18px 20px;
+    background: linear-gradient(0deg,#fff8df 44%,rgba(255,248,223,.98) 63%,rgba(255,248,223,.06) 80%), url('/citrus.jpg') top right / auto 55% no-repeat,#fff8df;
+    border-radius: 18px 42px 18px 18px;
+  }
+  .hero-question,.hero-note,.hero-meta { max-width: 100%; }
+  .section-head { padding: 14px; }
+}

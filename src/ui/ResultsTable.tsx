@@ -145,7 +145,11 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
       : 'No windows match these filters.'
 
   return (
-    <div className="card">
+    <div className="card window-ledger">
+      <div className="ledger-heading">
+        <h3 id="ledger-title">Five-minute windows</h3>
+        <span className="cell-sub" aria-live="polite">{formatInt(rows.length)} shown · {formatInt(scored.length)} scored</span>
+      </div>
       <div className="table-toolbar">
         <div className="filter-chips" role="group" aria-label="Filter windows by class">
           {filters.map((f) => (
@@ -177,15 +181,13 @@ export function ResultsTable({ summary }: { summary: ReplaySummary }) {
           className="chip chip-action"
           onClick={jumpToWorst}
           disabled={scored.length === 0}
-          title="Jump to the lowest-net scored window. An inspection aid, not a verdict."
+          title="Open the scored window with the lowest net result."
         >
           <Crosshair size={12} /> Worst window
         </button>
-        <div style={{ flex: 1 }} />
-        <span className="cell-sub">{formatInt(rows.length)} shown · {formatInt(scored.length)} scored · inspection aid, not a verdict</span>
       </div>
       <div className="table-scroll">
-        <table className="data">
+        <table className="data" aria-labelledby="ledger-title">
           <thead>
             <tr>
               <th style={{ width: 28 }} aria-label="Expand" />
