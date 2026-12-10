@@ -1,0 +1,838 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  Activity,
+  Bitcoin,
+  CheckCircle2,
+  CircleDashed,
+  Clock,
+  Coins,
+  Database,
+  FileJson,
+  FlaskConical,
+  Gauge,
+  Layers,
+  Loader2,
+  Percent,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  StopCircle,
+  Timer,
+  Trash2,
+  TrendingUp,
+  Upload,
+  Wallet,
+} from 'lucide-react'
+import type { Capture, GateState, ReplayRunKind, ReplaySettings } from '@/domain/types'
+import { DEFAULT_REPLAY_SETTINGS, ENGINE_VERSION } from '@/domain/types'
+import { captureHealth, replayCapture } from '@/domain/replay'
+import { evaluateGate } from '@/domain/gate'
+import { feePerShare } from '@/domain/fees'
+import { parseCaptureText } from '@/domain/validate'
+import {
+  formatDateUtc,
+  formatDurationMs,
+  formatInt,
+  formatMoney,
+  formatPct,
+  formatShares,
+  formatSignedMoney,
+  formatTick,
+  formatUtc,
+  pnlTone,
+} from '@/domain/format'
+import {
+  Badge,
+  Card,
+  CardHead,
+  CoverageBar,
+  ErrorBanner,
+  GateCheckRow,
+  NoticeBanner,
+  RangeField,
+  Section,
+  Segmented,
+  Skeleton,
+  Stat,
+  Toggle,
+} from '@/ui/components'
+import { ResultsTable } from '@/ui/ResultsTable'
+import { MethodSources } from '@/ui/MethodSources'
+
+type Status = 'empty' | 'loading' | 'ready' | 'error'
+
+const SAMPLE_URL = `${import.meta.env.BASE_URL}sample-capture.json`
+
+const GATE_VISUAL: Record<GateState, { tone: 'amber' | 'blue' | 'red' | 'green' | 'grey'; icon: typeof FlaskConical; label: string }> = {
+  sample: { tone: 'amber', icon: FlaskConical, label: 'Sample' },
+  inconclusive: { tone: 'blue', icon: CircleDashed, label: 'Inconclusive' },
+  stop: { tone: 'red', icon: StopCircle, label: 'Stop' },
+  advance: { tone: 'green', icon: CheckCircle2, label: 'Advance' },
+  pending: { tone: 'grey', icon: CircleDashed, label: 'Pending' },
+}
+
+export default function App() {
+  const [capture, setCapture] = useState<Capture | null>(null)
+  const [status, setStatus] = useState<Status>('empty')
+  const [error, setError] = useState<string | null>(null)
+  const [fileName, setFileName] = useState<string | null>(null)
+  const [settings, setSettings] = useState<ReplaySettings>(DEFAULT_REPLAY_SETTINGS)
+  const [runKind, setRunKind] = useState<ReplayRunKind>('base')
+  const [dragging, setDragging] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const health = useMemo(() => (capture ? captureHealth(capture) : null), [capture])
+  const summary = useMemo(
+    () => (capture ? replayCapture(capture, settings, runKind) : null),
+    [capture, settings, runKind],
+  )
+  const gate = useMemo(
+    () => (capture && health && summary ? evaluateGate(capture, health, summary) : null),
+    [capture, health, summary],
+  )
+
+  const applyText = useCallback((text: string, name: string | null) => {
+    const result = parseCaptureText(text)
+    if (result.ok) {
+      setCapture(result.capture)
+      setFileName(name)
+      setError(null)
+      setStatus('ready')
+    } else {
+      setCapture(null)
+      setFileName(null)
+      setError(result.error)
+      setStatus('error')
+    }
+  }, [])
+
+  const loadSample = useCallback(async () => {
+    setStatus('loading')
+    setError(null)
+    try {
+      const res = await fetch(SAMPLE_URL)
+      if (!res.ok) throw new Error(`Sample fetch failed: HTTP ${res.status}`)
+      const text = await res.text()
+      applyText(text, 'sample-capture.json (synthetic)')
+    } catch (e) {
+      setCapture(null)
+      setFileName(null)
+      setError(e instanceof Error ? e.message : 'Could not load the sample capture.')
+      setStatus('error')
+    }
+  }, [applyText])
+
+  const handleFile = useCallback(
+    async (file: File) => {
+      setStatus('loading')
+      setError(null)
+      try {
+        const text = await file.text()
+        applyText(text, file.name)
+      } catch (e) {
+        setCapture(null)
+        setFileName(null)
+        setError(e instanceof Error ? e.message : 'Could not read the file.')
+        setStatus('error')
+      }
+    },
+    [applyText],
+  )
+
+  const clear = useCallback(() => {
+    setCapture(null)
+    setFileName(null)
+    setError(null)
+    setStatus('empty')
+    if (fileInput.current) fileInput.current.value = ''
+  }, [])
+
+  const update = useCallback((patch: Partial<ReplaySettings>) => {
+    setSettings((s) => ({ ...s, ...patch }))
+  }, [])
+
+  const onDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault()
+      setDragging(false)
+      const file = e.dataTransfer.files?.[0]
+      if (file) void handleFile(file)
+    },
+    [handleFile],
+  )
+
+  const isSample = capture?.source === 'synthetic'
+
+  return (
+    <div className="shell">
+      <Header status={status} isSample={isSample} />
+
+      <main className="main">
+        <div className="container stack">
+          <Hero gateState={gate?.state ?? null} capture={capture} status={status} />
+
+          {status === 'error' && error && (
+            <ErrorBanner title="That capture could not be loaded" detail={error} onRetry={clear} />
+          )}
+
+          {(status === 'empty' || status === 'error') && (
+            <LoadCard
+              dragging={dragging}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              onPick={() => fileInput.current?.click()}
+              onSample={loadSample}
+            />
+          )}
+
+          {status === 'loading' && <LoadingState />}
+
+          {status === 'ready' && capture && health && summary && gate && (
+            <>
+              <CaptureBar
+                capture={capture}
+                fileName={fileName}
+                isSample={isSample}
+                onClear={clear}
+                onReplace={() => fileInput.current?.click()}
+              />
+
+              {isSample && (
+                <NoticeBanner>
+                  <strong>Synthetic sample.</strong> {capture.notice || 'Generated data, not Polymarket market data.'}{' '}
+                  Results below exercise the engine and must not be read as evidence about the market.
+                </NoticeBanner>
+              )}
+
+              <GateCard gate={gate} />
+
+              <Section
+                id="capture"
+                kicker="01 · Capture"
+                title="24-hour capture setup and health"
+                desc="A consecutive run of BTC five-minute windows. Coverage and feed certainty decide whether any result is trustworthy."
+              >
+                <CaptureSection capture={capture} health={health} />
+              </Section>
+
+              <Section
+                id="market"
+                kicker="02 · Market"
+                title="Market, book and fee schedule"
+                desc="Tick, minimum order size and the per-market taker coefficient. Fees are read per market, never assumed globally."
+              >
+                <MarketSection capture={capture} />
+              </Section>
+
+              <Section
+                id="replay"
+                kicker="03 · Replay"
+                title="Replay controls"
+                desc="Deterministic paper fills. A price touch is not a fill; the queue must clear first. The conservative run doubles the estimated queue."
+                action={
+                  <Segmented
+                    ariaLabel="Replay run kind"
+                    value={runKind}
+                    onChange={setRunKind}
+                    options={[
+                      { value: 'base', label: 'Base' },
+                      { value: 'conservative', label: 'Conservative' },
+                    ]}
+                  />
+                }
+              >
+                <ReplaySection settings={settings} runKind={runKind} update={update} onReset={() => setSettings(DEFAULT_REPLAY_SETTINGS)} />
+              </Section>
+
+              <Section
+                id="results"
+                kicker="04 · Results"
+                title="Paper results"
+                desc="Paired, one-sided and no-fill windows, excluded windows, exit costs and reserved cash. One capture is not a profitability claim."
+              >
+                <ResultsSection summary={summary} runKind={runKind} />
+              </Section>
+            </>
+          )}
+
+          <Section
+            id="method"
+            kicker="05 · Method"
+            title="Method, provenance and sources"
+            desc="The research posture behind this tool: verified facts, dated measurements, explicit assumptions and open unknowns."
+          >
+            <MethodSources />
+          </Section>
+        </div>
+      </main>
+
+      <Footer />
+
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        aria-label="Attach a capture JSON file"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) void handleFile(file)
+        }}
+      />
+    </div>
+  )
+}
+
+/* ---------------- header ---------------- */
+
+function Header({ status, isSample }: { status: Status; isSample: boolean }) {
+  return (
+    <header className="header">
+      <div className="container header-inner">
+        <div className="brand">
+          <span className="brand-mark">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M9 20.5 13.5 12l3 5 2.5-3.5L23 20.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="23" cy="20.5" r="2.1" fill="#fff" />
+            </svg>
+          </span>
+          <span className="brand-text">
+            <span className="brand-title">Polymarket Paper Lab</span>
+            <span className="brand-sub">BTC 5m · market-making research</span>
+          </span>
+        </div>
+        <nav className="nav" aria-label="Sections">
+          <a href="#capture">Capture</a>
+          <a href="#market">Market</a>
+          <a href="#replay">Replay</a>
+          <a href="#results">Results</a>
+          <a href="#method">Method</a>
+        </nav>
+        <div className="header-spacer" />
+        <div className="header-badges">
+          <Badge tone="green" dot>
+            <ShieldCheck size={12} /> Paper only
+          </Badge>
+          {status === 'ready' && (
+            <span className="badge-hide-sm">
+              <Badge tone={isSample ? 'amber' : 'blue'} dot>
+                {isSample ? 'Sample data' : 'Recorded'}
+              </Badge>
+            </span>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}
+
+/* ---------------- hero ---------------- */
+
+function Hero({ gateState, capture, status }: { gateState: GateState | null; capture: Capture | null; status: Status }) {
+  const gv = gateState ? GATE_VISUAL[gateState] : null
+  return (
+    <div className="hero">
+      <div className="hero-kicker">
+        <Activity size={14} /> Active experiment
+      </div>
+      <h1 className="hero-title">Does two-sided BTC 5-minute quoting survive real costs?</h1>
+      <p className="hero-question">
+        A paper market-making simulation that reserves cash for both bids, fills only after the queue
+        clears, merges equal Up/Down quantities, exits unmatched shares against executable bid depth
+        after a delay, and carries any residual to official settlement. The question is whether the
+        spread still pays after queue, partial fills, cancellation, fees and one-sided exits.
+      </p>
+      <div className="hero-meta">
+        <Badge tone="accent">
+          <Bitcoin size={12} /> BTC up/down · 5m
+        </Badge>
+        {gv && (
+          <Badge tone={gv.tone} dot>
+            <gv.icon size={12} /> Gate: {gv.label}
+          </Badge>
+        )}
+        {capture && (
+          <Badge tone="grey">
+            <Layers size={12} /> {formatInt(capture.windows.length)} / {formatInt(capture.expectedWindows)} windows
+          </Badge>
+        )}
+        {status === 'ready' && capture && (
+          <Badge tone="grey">
+            <Clock size={12} /> {formatDateUtc(capture.start)}
+          </Badge>
+        )}
+      </div>
+      <div className="hero-note">
+        <Wallet size={16} />
+        <span>
+          Read-only and paper-only. No wallet, no order signing, no live trading, no private keys or
+          secrets. A single 24-hour capture cannot establish profitability.
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- load card ---------------- */
+
+function LoadCard({
+  dragging,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onPick,
+  onSample,
+}: {
+  dragging: boolean
+  onDragOver: (e: React.DragEvent) => void
+  onDragLeave: () => void
+  onDrop: (e: React.DragEvent) => void
+  onPick: () => void
+  onSample: () => void
+}) {
+  return (
+    <Card className="card-pad">
+      <div className="load-panel">
+        <div>
+          <div className="card-title" style={{ marginBottom: 8 }}>
+            <Database size={16} /> Load a capture
+          </div>
+          <p className="section-desc" style={{ marginBottom: 16 }}>
+            The replay engine is a pure function over a capture JSON document. Start with the bundled
+            synthetic sample to explore the tool, or attach a recorded capture from the read-only
+            collector. Nothing is uploaded; parsing happens in your browser.
+          </p>
+          <div className="load-actions">
+            <button type="button" className="btn btn-primary" onClick={onSample}>
+              <FlaskConical size={16} /> Load sample capture
+            </button>
+            <button type="button" className="btn" onClick={onPick}>
+              <Upload size={16} /> Attach capture JSON
+            </button>
+          </div>
+        </div>
+        <div
+          className="dropzone"
+          data-drag={dragging}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          role="button"
+          tabIndex={0}
+          aria-label="Drop a capture JSON file here"
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick() } }}
+          onClick={onPick}
+        >
+          <FileJson size={26} />
+          <div className="dropzone-title">Drop a capture here</div>
+          <div className="dropzone-sub">
+            schema 0.1 · kind polymarket-paper-capture · family btc-5m. Invalid files show a precise error.
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/* ---------------- loading ---------------- */
+
+function LoadingState() {
+  return (
+    <Card className="card-pad" aria-busy="true" aria-label="Loading capture">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, color: 'var(--text-2)' }}>
+        <Loader2 size={17} className="spin" /> Parsing capture and running replay…
+      </div>
+      <div className="stat-grid" style={{ marginBottom: 18 }}>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div className="stat" key={i}>
+            <Skeleton width="60%" height={11} />
+            <div style={{ marginTop: 10 }}><Skeleton width="80%" height={22} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="stack" style={{ gap: 10 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} height={16} width={`${90 - i * 12}%`} />
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ---------------- capture bar ---------------- */
+
+function CaptureBar({
+  capture,
+  fileName,
+  isSample,
+  onClear,
+  onReplace,
+}: {
+  capture: Capture
+  fileName: string | null
+  isSample: boolean
+  onClear: () => void
+  onReplace: () => void
+}) {
+  return (
+    <Card className="card-pad" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '14px 20px' }}>
+      <Badge tone={isSample ? 'amber' : 'blue'} dot>
+        {isSample ? 'Synthetic sample' : 'Recorded capture'}
+      </Badge>
+      <span className="mono" style={{ fontSize: 13, color: 'var(--text-2)' }}>{fileName ?? 'capture.json'}</span>
+      <span className="cell-sub">
+        {formatUtc(capture.start)} → {formatUtc(capture.end)}
+      </span>
+      <div style={{ flex: 1 }} />
+      <button type="button" className="btn btn-sm" onClick={onReplace}>
+        <RefreshCw size={14} /> Replace
+      </button>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={onClear}>
+        <Trash2 size={14} /> Clear
+      </button>
+    </Card>
+  )
+}
+
+/* ---------------- gate ---------------- */
+
+function GateCard({ gate }: { gate: ReturnType<typeof evaluateGate> }) {
+  const gv = GATE_VISUAL[gate.state]
+  const Icon = gv.icon
+  const toneBg: Record<string, string> = {
+    amber: 'var(--amber-soft)', blue: 'var(--blue-soft)', red: 'var(--red-soft)',
+    green: 'var(--green-soft)', grey: 'var(--surface-3)',
+  }
+  const toneFg: Record<string, string> = {
+    amber: 'var(--amber)', blue: 'var(--blue-ink)', red: 'var(--red)',
+    green: 'var(--green)', grey: 'var(--text-2)',
+  }
+  return (
+    <Card className="card-pad">
+      <div className="gate">
+        <div className="gate-icon" style={{ background: toneBg[gv.tone], color: toneFg[gv.tone], borderColor: 'transparent' }}>
+          <Icon size={20} />
+        </div>
+        <div className="gate-body">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="gate-headline">{gate.headline}</span>
+            <Badge tone={gv.tone}>{gv.label}</Badge>
+          </div>
+          <p className="gate-detail">{gate.detail}</p>
+          <div className="gate-checks">
+            {gate.checks.map((c) => <GateCheckRow key={c.id} check={c} />)}
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/* ---------------- capture section ---------------- */
+
+function CaptureSection({ capture, health }: { capture: Capture; health: ReturnType<typeof captureHealth> }) {
+  const c = capture.config
+  return (
+    <div className="grid-2">
+      <Card>
+        <CardHead title="Capture setup" icon={<Radio size={16} />} />
+        <div className="card-body">
+          <div className="detail-grid" style={{ padding: 0, gridTemplateColumns: '1fr 1fr' }}>
+            <div className="detail-block">
+              <h3>Window</h3>
+              <div className="kv"><span className="k">Family</span><span className="v">btc-5m</span></div>
+              <div className="kv"><span className="k">Duration</span><span className="v">5 min</span></div>
+              <div className="kv"><span className="k">Expected</span><span className="v">{formatInt(capture.expectedWindows)}</span></div>
+              <div className="kv"><span className="k">Horizon</span><span className="v">24 h</span></div>
+            </div>
+            <div className="detail-block">
+              <h3>Quote plan</h3>
+              <div className="kv"><span className="k">Quote after open</span><span className="v">{c.quoteAfterOpenSec}s</span></div>
+              <div className="kv"><span className="k">Stop before close</span><span className="v">{c.stopQuotingBeforeCloseSec}s</span></div>
+              <div className="kv"><span className="k">Exit before close</span><span className="v">{c.exitBeforeCloseSec}s</span></div>
+              <div className="kv"><span className="k">Size / side</span><span className="v">{formatShares(c.quoteSizeShares)} sh</span></div>
+            </div>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <div className="kv"><span className="k">Platform</span><span className="v">{capture.platform.protocol} · {capture.platform.feed}</span></div>
+            <div className="kv"><span className="k">Taker delay at capture</span><span className="v">{capture.platform.takerDelayMs} ms</span></div>
+            {capture.platform.note && <p className="field-hint" style={{ marginTop: 8 }}>{capture.platform.note}</p>}
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead
+          title="Capture health"
+          icon={<Gauge size={16} />}
+          action={<Badge tone={health.usable ? 'green' : 'red'}>{health.usable ? 'Usable' : 'Below gate'}</Badge>}
+        />
+        <div className="card-body">
+          <CoverageBar coverage={health.coverage} usable={health.usable} />
+          <div className="coverage-legend">
+            <span><span className="swatch" style={{ background: 'var(--green)' }} /> {formatInt(health.presentWindows)} present</span>
+            <span><span className="swatch" style={{ background: 'var(--red)' }} /> {formatInt(health.missingWindows)} missing</span>
+            <span><span className="swatch" style={{ background: 'var(--amber)' }} /> {formatInt(health.uncertainWindows)} uncertain</span>
+          </div>
+          <div className="stat-grid" style={{ marginTop: 16, gridTemplateColumns: '1fr 1fr' }}>
+            <Stat label="Coverage" value={formatPct(health.coverage)} sub={`gate ≥ ${formatPct(0.95, 0)}`} />
+            <Stat label="Uncertain share" value={formatPct(health.uncertainShare)} sub={`gate ≤ ${formatPct(0.05, 0)}`} />
+            <Stat label="Reconnects" value={formatInt(health.reconnects)} />
+            <Stat label="Sequence gaps" value={formatInt(health.sequenceGaps)} />
+            <Stat label="Max feed gap" value={formatDurationMs(health.maxFeedGapMs)} />
+            <Stat label="Scored windows" value={formatInt(health.presentWindows - health.uncertainWindows)} sub="excludes uncertain" />
+          </div>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+/* ---------------- market section ---------------- */
+
+function MarketSection({ capture }: { capture: Capture }) {
+  const book = capture.windows[0]?.book
+  const rate = book?.feeRate ?? capture.config.feeRate
+  const tick = book?.tickSize ?? capture.config.tickSize
+  const minSize = book?.minOrderSizeUsdc ?? capture.config.minOrderSizeUsdc
+  return (
+    <Card>
+      <CardHead title="BTC up/down 5m · book and fees" icon={<Coins size={16} />} />
+      <div className="card-body">
+        <div className="stat-grid" style={{ marginBottom: 18 }}>
+          <Stat label="Tick size" value={formatTick(tick)} sub="price increment" />
+          <Stat label="Min order" value={`$${formatMoney(minSize)}`} sub="USDC notional, not shares" />
+          <Stat label="Taker coefficient" value={rate.toFixed(2)} sub="BTC 5m / 15m today" tone="accent" />
+          <Stat label="Maker fee" value="$0.00" sub="makers pay zero trading fee" />
+        </div>
+        <div className="fee-explainer">
+          <div>
+            <div className="fee-formula">
+              fee = <span className="var">C</span> × <span className="var">rate</span> × <span className="var">p</span> × (1 − <span className="var">p</span>)
+            </div>
+            <div className="fee-live" style={{ marginTop: 6 }}>
+              C = shares, p = execution price. Verified against the official fee page on 2026-12-10.
+            </div>
+          </div>
+          <div style={{ flex: 1 }} />
+          <div className="fee-live">
+            <div className="kv"><span className="k">Per share at 0.45</span><span className="v">${feePerShare(0.45, rate).toFixed(5)}</span></div>
+            <div className="kv"><span className="k">Per share at 0.50 (peak)</span><span className="v">${feePerShare(0.5, rate).toFixed(5)}</span></div>
+            <div className="kv"><span className="k">10 shares exiting at 0.45</span><span className="v">${(10 * feePerShare(0.45, rate)).toFixed(5)}</span></div>
+          </div>
+        </div>
+        <p className="field-hint" style={{ marginTop: 14 }}>
+          The fee schedule is read per market (Gamma feesEnabled / feeSchedule or CLOB fd) and recorded
+          per window. Other crypto series use 0.01. Rebates and liquidity rewards are zero in the base
+          case; maker rebates start at $200k 30-day maker volume.
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+/* ---------------- replay section ---------------- */
+
+function ReplaySection({
+  settings,
+  runKind,
+  update,
+  onReset,
+}: {
+  settings: ReplaySettings
+  runKind: ReplayRunKind
+  update: (patch: Partial<ReplaySettings>) => void
+  onReset: () => void
+}) {
+  return (
+    <Card>
+      <CardHead
+        title="Fill and exit model"
+        icon={<SlidersHorizontal size={16} />}
+        action={
+          <button type="button" className="btn btn-sm btn-ghost" onClick={onReset}>
+            <RefreshCw size={14} /> Reset defaults
+          </button>
+        }
+      />
+      <div className="card-body">
+        {runKind === 'conservative' && (
+          <div style={{ marginBottom: 16 }}>
+            <NoticeBanner>
+              Conservative run: the estimated queue ahead is doubled ({settings.queueAheadShares * 2} shares).
+              Fills are harder to earn; this is the required pessimistic check.
+            </NoticeBanner>
+          </div>
+        )}
+        <div className="control-grid">
+          <RangeField
+            label="Queue ahead (estimate)"
+            hint="Shares resting ahead of us at the quote price. A print must clear this before we fill."
+            value={settings.queueAheadShares}
+            min={0}
+            max={100}
+            step={1}
+            display={`${settings.queueAheadShares} sh`}
+            onChange={(v) => update({ queueAheadShares: v })}
+          />
+          <RangeField
+            label="Pair grace period"
+            hint="After the first fill, how long the second side may complete the pair before a cancel is sent."
+            value={settings.pairGraceMs}
+            min={0}
+            max={30_000}
+            step={500}
+            display={formatDurationMs(settings.pairGraceMs)}
+            onChange={(v) => update({ pairGraceMs: v })}
+          />
+          <RangeField
+            label="Cancellation latency"
+            hint="Exchange latency after the cancel is sent. The other side cannot fill once it lands."
+            value={settings.cancelLatencyMs}
+            min={0}
+            max={2_000}
+            step={50}
+            display={formatDurationMs(settings.cancelLatencyMs)}
+            onChange={(v) => update({ cancelLatencyMs: v })}
+          />
+          <RangeField
+            label="Exit delay (taker)"
+            hint="Delay before sampling executable exit depth. Needs an after-delay snapshot or the window is excluded."
+            value={settings.exitDelayMs}
+            min={0}
+            max={1_000}
+            step={10}
+            display={formatDurationMs(settings.exitDelayMs)}
+            onChange={(v) => update({ exitDelayMs: v })}
+          />
+          <Toggle
+            label="Allow partial fills"
+            hint="When off, a print must fill the whole remaining quote size or it does not fill at all."
+            checked={settings.allowPartialFills}
+            onChange={(v) => update({ allowPartialFills: v })}
+          />
+          <div className="field">
+            <div className="field-label"><span>Engine</span></div>
+            <div className="field-hint">
+              Deterministic replay v{ENGINE_VERSION}. Pure function over the capture; same inputs give
+              the same result. Spread is counted once through execution prices.
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Badge tone="grey"><Timer size={12} /> {runKind === 'base' ? 'Base run' : 'Conservative run'}</Badge>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/* ---------------- results section ---------------- */
+
+function ResultsSection({ summary, runKind }: { summary: ReturnType<typeof replayCapture>; runKind: ReplayRunKind }) {
+  const tone = pnlTone(summary.net)
+  const netCls = tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'flat'
+  const belowBreakEven =
+    summary.completionRate !== null &&
+    summary.breakEvenCompletionRate !== null &&
+    summary.completionRate < summary.breakEvenCompletionRate
+
+  return (
+    <div className="stack">
+      <Card>
+        <div className="headline-net">
+          <span className={`hn-value num ${netCls}`}>{formatSignedMoney(summary.net)}</span>
+          <span className="hn-label">
+            net paper P&amp;L · {runKind} run · {formatInt(summary.windowsScored)} scored windows
+          </span>
+          <div style={{ flex: 1 }} />
+          <Badge tone={runKind === 'base' ? 'blue' : 'amber'}>
+            <TrendingUp size={12} /> {runKind === 'base' ? 'Base' : 'Conservative'}
+          </Badge>
+        </div>
+        <div className="card-body">
+          <div className="stat-grid">
+            <Stat label="Paired" value={formatInt(summary.paired)} sub="both sides filled" tone="positive" />
+            <Stat label="One-sided" value={formatInt(summary.oneSided)} sub="directional exposure" tone="accent" />
+            <Stat label="No fill" value={formatInt(summary.noFills)} sub="queue never cleared" />
+            <Stat label="Excluded" value={formatInt(summary.excluded)} sub="uncertain / unpriceable" tone="negative" />
+            <Stat label="Completion" value={formatPct(summary.completionRate)} sub="paired / filled attempts" />
+            <Stat label="Break-even completion" value={formatPct(summary.breakEvenCompletionRate)} sub="illustrative, not observed" />
+            <Stat label="Peak reserved cash" value={`$${formatMoney(summary.peakReservedCash)}`} sub="both bids reserved" />
+            <Stat label="Exit fees" value={`−$${formatMoney(summary.exitFees)}`} sub="taker fees on exits" tone="negative" />
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid-2">
+        <Card>
+          <CardHead title="Cash flow breakdown" icon={<Coins size={16} />} />
+          <div className="card-body">
+            <div className="kv"><span className="k">Pair spread (counted once)</span><span className="v pnl-pos">{formatSignedMoney(summary.pairSpread)}</span></div>
+            <div className="kv"><span className="k">Exit proceeds</span><span className="v">${formatMoney(summary.exitProceeds)}</span></div>
+            <div className="kv"><span className="k">Exit fees</span><span className="v pnl-neg">−${formatMoney(summary.exitFees)}</span></div>
+            <div className="kv"><span className="k">Settlement proceeds</span><span className="v">${formatMoney(summary.settlementProceeds)}</span></div>
+            <div className="kv"><span className="k">One-sided net</span><span className="v"><span className={pnlTone(summary.oneSidedNet) === 'negative' ? 'pnl-neg' : 'pnl-pos'}>{formatSignedMoney(summary.oneSidedNet)}</span></span></div>
+            <div className="kv" style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 8 }}>
+              <span className="k" style={{ fontWeight: 650, color: 'var(--text)' }}>Net</span>
+              <span className="v" style={{ fontSize: 15 }}><span className={netCls === 'positive' ? 'pnl-pos' : netCls === 'negative' ? 'pnl-neg' : 'pnl-flat'}>{formatSignedMoney(summary.net)}</span></span>
+            </div>
+            <div className="kv"><span className="k">Completed pairs</span><span className="v">{formatShares(summary.completedPairs)} sh</span></div>
+            <div className="kv"><span className="k">Residual shares exited</span><span className="v">{formatShares(summary.residualShares)} sh</span></div>
+            <div className="kv"><span className="k">Missing windows</span><span className="v">{formatInt(summary.windowsMissing)}</span></div>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHead title="How to read this" icon={<Percent size={16} />} />
+          <div className="card-body">
+            <p className="section-desc" style={{ marginBottom: 12 }}>
+              Completion is the share of filled attempts that completed both sides. Break-even
+              completion is the rate at which average pair gains offset average one-sided losses in
+              this capture. It is arithmetic from these results, not an observed market rate.
+            </p>
+            {summary.completionRate !== null && summary.breakEvenCompletionRate !== null ? (
+              <NoticeBanner>
+                {belowBreakEven
+                  ? `Completion ${formatPct(summary.completionRate)} is below the break-even ${formatPct(summary.breakEvenCompletionRate)} in this capture. One-sided losses outweigh pair gains here.`
+                  : `Completion ${formatPct(summary.completionRate)} is at or above the break-even ${formatPct(summary.breakEvenCompletionRate)} in this capture. This is still a single run, not evidence of profitability.`}
+              </NoticeBanner>
+            ) : (
+              <NoticeBanner>Not enough filled attempts to compute a completion or break-even rate.</NoticeBanner>
+            )}
+            <p className="field-hint" style={{ marginTop: 12 }}>
+              Unmatched shares are directional exposure. They exit against executable bid depth after
+              the configured delay; whatever cannot sell is carried to official settlement. Merge only
+              equal Up/Down quantities actually held.
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      <ResultsTable summary={summary} />
+    </div>
+  )
+}
+
+/* ---------------- footer ---------------- */
+
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="container footer-inner">
+        <p className="footer-text">
+          Polymarket Paper Lab · a read-only, paper-only research workbench. No wallet, no signing, no
+          trading. Findings are labelled verified / measured / assumption / unknown. One capture is not
+          a profitability claim.
+        </p>
+        <div className="footer-links">
+          <a href="https://docs.polymarket.com/llms.txt" target="_blank" rel="noreferrer noopener">Polymarket docs</a>
+          <a href="#method">Method &amp; sources</a>
+          <a href="#results">Results</a>
+        </div>
+      </div>
+    </footer>
+  )
+}

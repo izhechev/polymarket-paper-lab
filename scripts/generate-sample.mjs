@@ -1,0 +1,170 @@
+/**
+ * Deterministic synthetic capture generator.
+ *
+ * This produces a CLEARLY MARKED sample, not market data. It exists so the
+ * replay engine and the UI can be exercised end to end without a collector.
+ * Run: npm run sample  ->  public/sample-capture.json
+ *
+ * The seed is fixed so the file is reproducible byte for byte.
+ */
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const outPath = join(here, '..', 'public', 'sample-capture.json')
+
+function mulberry32(seed) {
+  let a = seed >>> 0
+  return function () {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const rand = mulberry32(20261210)
+const pick = (arr) => arr[Math.floor(rand() * arr.length)]
+const between = (min, max) => min + rand() * (max - min)
+const round = (v, p = 2) => Number(v.toFixed(p))
+
+const WINDOW_MS = 300_000
+const START = Date.UTC(2026, 11, 9, 0, 0, 0) // 09 Dec 2026 00:00 UTC
+const EXPECTED = 288 // 24 hours of consecutive 5-minute windows
+const MISSING = new Set([73, 190]) // two windows the collector never saw
+
+const UP_BID = 0.49
+const DOWN_BID = 0.49
+const SIZE = 10
+const QUOTE_AT = 5_000
+const EXIT_AT = 285_000
+
+function depth(base, spread, sizeScale) {
+  return [
+    { price: round(base), size: round(8 * sizeScale, 1) },
+    { price: round(base - spread), size: round(12 * sizeScale, 1) },
+    { price: round(base - 2 * spread), size: round(20 * sizeScale, 1) },
+  ]
+}
+
+function makeTrades(pattern) {
+  const trades = []
+  const t = (atMs, side, price, size) =>
+    trades.push({ atMs: Math.round(atMs), side, price: round(price), size: round(size, 1) })
+
+  if (pattern === 'paired') {
+    // Both sides trade through the bid inside the grace period.
+    t(between(15_000, 22_000), 'UP', UP_BID, between(34, 52))
+    t(between(23_000, 30_000), 'DOWN', DOWN_BID, between(34, 52))
+    if (rand() < 0.4) t(between(60_000, 120_000), pick(['UP', 'DOWN']), UP_BID + 0.01, between(5, 20))
+  } else if (pattern === 'one-sided') {
+    const side = rand() < 0.5 ? 'UP' : 'DOWN'
+    const other = side === 'UP' ? 'DOWN' : 'UP'
+    t(between(15_000, 25_000), side, UP_BID, between(34, 55))
+    // The other side either only touches (price above bid) or is too small to
+    // clear the queue, or prints after the cancel has landed.
+    const mode = pick(['touch', 'small', 'late'])
+    if (mode === 'touch') t(between(30_000, 60_000), other, UP_BID + 0.01, between(10, 40))
+    else if (mode === 'small') t(between(30_000, 60_000), other, UP_BID, between(3, 12))
+    else t(between(40_000, 90_000), other, UP_BID, between(30, 50))
+  } else {
+    // No fill: touches above the bid, or prints the queue absorbs.
+    t(between(20_000, 80_000), 'UP', UP_BID + 0.01, between(10, 40))
+    t(between(30_000, 90_000), 'DOWN', DOWN_BID, between(4, 14))
+    if (rand() < 0.5) t(between(100_000, 200_000), 'UP', UP_BID + 0.02, between(5, 25))
+  }
+  return trades.sort((a, b) => a.atMs - b.atMs)
+}
+
+const windows = []
+for (let i = 0; i < EXPECTED; i++) {
+  if (MISSING.has(i)) continue
+  const start = START + i * WINDOW_MS
+  const end = start + WINDOW_MS
+  const epochSec = Math.floor(start / 1000)
+  const slug = `btc-updown-5m-${epochSec}`
+
+  const roll = rand()
+  const pattern = roll < 0.5 ? 'paired' : roll < 0.78 ? 'one-sided' : 'none'
+
+  // A few windows carry feed uncertainty; one has no official outcome yet.
+  const uncertain = i % 47 === 0
+  const noOutcome = i === 131
+  const outcome = noOutcome ? null : rand() < 0.5 ? 'UP' : 'DOWN'
+
+  const health = uncertain
+    ? {
+        status: 'uncertain',
+        reconnects: 1 + Math.floor(rand() * 2),
+        sequenceGap: rand() < 0.5,
+        feedGapMs: Math.round(between(1_200, 6_000)),
+        note: 'Reconnect inside the window; book state not fully trusted.',
+      }
+    : {
+        status: 'ok',
+        reconnects: rand() < 0.06 ? 1 : 0,
+        sequenceGap: false,
+        feedGapMs: Math.round(between(0, 400)),
+      }
+
+  const sizeScale = between(0.7, 1.4)
+  const exit = {
+    atMs: EXIT_AT,
+    upBids: depth(0.46, 0.01, sizeScale),
+    downBids: depth(0.46, 0.01, sizeScale),
+    afterDelay: {
+      upBids: depth(0.44, 0.01, sizeScale * 0.8),
+      downBids: depth(0.44, 0.01, sizeScale * 0.8),
+    },
+  }
+
+  windows.push({
+    id: slug,
+    slug,
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(end).toISOString(),
+    outcome,
+    quoteAtMs: QUOTE_AT,
+    quote: { upBid: UP_BID, downBid: DOWN_BID, size: SIZE },
+    trades: makeTrades(pattern),
+    exit,
+    health,
+    book: { tickSize: 0.01, minOrderSizeUsdc: 1, feeRate: 0.05 },
+  })
+}
+
+const capture = {
+  schemaVersion: '0.1',
+  kind: 'polymarket-paper-capture',
+  source: 'synthetic',
+  notice:
+    'SYNTHETIC SAMPLE. Generated by scripts/generate-sample.mjs with a fixed seed. This is not Polymarket market data and must not be used to claim profitability.',
+  capturedAt: new Date(START + EXPECTED * WINDOW_MS).toISOString(),
+  start: new Date(START).toISOString(),
+  end: new Date(START + EXPECTED * WINDOW_MS).toISOString(),
+  family: 'btc-5m',
+  expectedWindows: EXPECTED,
+  config: {
+    quoteAfterOpenSec: 5,
+    stopQuotingBeforeCloseSec: 20,
+    exitBeforeCloseSec: 15,
+    quoteSizeShares: SIZE,
+    quoteOffsetTicks: 1,
+    tickSize: 0.01,
+    minOrderSizeUsdc: 1,
+    feeRate: 0.05,
+  },
+  platform: {
+    feed: 'clob-market',
+    protocol: 'v2',
+    takerDelayMs: 150,
+    note: 'Sample assumes the pre-18-Dec 150 ms crypto taker delay. Read the live delay per capture.',
+  },
+  windows,
+}
+
+mkdirSync(dirname(outPath), { recursive: true })
+writeFileSync(outPath, JSON.stringify(capture, null, 2) + '\n')
+console.log(`Wrote ${windows.length} synthetic windows (expected ${EXPECTED}) to ${outPath}`)
