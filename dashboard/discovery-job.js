@@ -1,5 +1,6 @@
 // Only the scheduled handler writes discovery state. It has no trading or
 // recorder control paths. Rebuild public numbers from an explicit allow-list.
+import { roundMoney } from '../src/domain/fees.ts'
 import { readMarket } from './public-feed.js'
 import { FILL_MODEL, HOURLY_START_MS } from '../week/active.js'
 import { MINUTE, WEEK, schedule } from '../week/plan.js'
@@ -92,6 +93,20 @@ function dailyReport(days,now) {
     result.stress=(result.stress??0)+Number(d.fill[1])-cost
   }
   return result
+}
+
+function dailyTrades(days) {
+  return Object.entries(days).flatMap(([key, trade]) => {
+    const at = Number(key)
+    if (!Number.isSafeInteger(at) || at < DAILY_START || at + DAY > END ||
+        (at - DAILY_START) % DAY !== 0 || ![1, -1].includes(trade?.side) ||
+        !Number.isFinite(trade.fill?.[0]) || trade.fill[0] < 0 || trade.fill[0] > 10 ||
+        !(trade.observed >= at + 5 * MINUTE && trade.observed < at + 7 * MINUTE)) return []
+    const side = trade.side === 1 ? 'UP' : 'DOWN'
+    const outcome = ['UP', 'DOWN'].includes(trade.outcome) ? trade.outcome : null
+    return [{ at, observed: trade.observed, side, cost: roundMoney(10 - trade.fill[0]), outcome,
+      net: outcome ? roundMoney(trade.fill[0] - (outcome === side ? 0 : 10)) : null }]
+  })
 }
 
 async function ingest(bucket,job,now) {
@@ -253,5 +268,5 @@ export async function discoveryReport(bucket) {
       }
     }
   }
-  return {asOf:state.asOf,end:END,screenEnd:SCREEN_END,names:NAMES,arms,ml,daily:dailyReport(state.days,state.asOf)}
+  return {asOf:state.asOf,end:END,screenEnd:SCREEN_END,names:NAMES,arms,ml,daily:dailyReport(state.days,state.asOf),dailyTrades:dailyTrades(state.days)}
 }

@@ -22,7 +22,7 @@ function label(row:Row, s:Net|undefined) {
   return row.phase==='missed' ? 'Missed' : row.phase==='excluded' ? 'Excluded' : 'Pending'
 }
 
-function FillDetail({row,mode}:{row:Row;mode:Mode}){
+export function FillDetail({row,mode}:{row:Row;mode:Mode}){
   const read=useRead<Detail>('/api/window?slug='+encodeURIComponent(row.slug),false)
   const d=read.data?.[mode]
   if(read.failed || (d && (read.data?.slug!==row.slug || d.net!==row.score?.[mode].net))) return (

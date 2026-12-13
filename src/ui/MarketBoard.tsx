@@ -8,6 +8,7 @@ import xrp from '../assets/coins/xrp.png?inline'
 import doge from '../assets/coins/doge.png?inline'
 import bnb from '../assets/coins/bnb.png?inline'
 import hype from '../assets/coins/hype.png?inline'
+import { PaperTrades } from './PaperTrades'
 import './market-board.css'
 
 const coins = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE'] as const
@@ -183,10 +184,11 @@ export function MarketBoard() {
       </div>
     </section>
     {delayed && <div className="ld-warning" role="status">{data ? 'Showing the last report from ' + stamp(data.asOf) + ' Vienna.' : 'Could not load market data.'} Retrying every minute.</div>}
+    <PaperTrades monitored={[...coins.flatMap(coin => frames.map(frame => coin + ' ' + frame)), 'BTC weekly targets']}/>
     {data ? <>
       <div className="ld-ribbon mb-totals">
         <span>Since {stamp(data.startedAt)} Vienna</span>
-        <span><strong>{amount(data.totalTrades)}</strong> trades</span>
+        <span><strong>{amount(data.totalTrades)}</strong> public trades</span>
         <span><strong>{amount(data.totalSnapshots)}</strong> snapshots</span>
         <span><strong>{amount(data.resolved)}</strong> settled</span>
         <span><strong>{amount(data.gaps)}</strong> incomplete market-minutes</span>

@@ -77,3 +77,14 @@
   .mb-week small {font-size:11px}
   .mb-inside {padding:12px}
 }
+
+.mb-paper .ld-bar {flex-wrap:wrap}
+.mb-paper select {margin-left:5px;border:1px solid #ba8c49;border-radius:6px;padding:4px 8px;background:#fff9e6;color:var(--ink);font:inherit}
+.mb-paper table {table-layout:auto;min-width:630px}
+.mb-paper :is(th,td) {text-align:left;padding:8px 13px}
+.mb-paper :is(th,td):last-child {text-align:right}
+.mb-paper small {display:block;color:var(--quiet);font-weight:450}
+.mb-paper td[data-tone=loss] {color:#96331c}
+.mb-paper td[data-tone=gain] {color:#005947}
+.mb-fill-button,.mb-load-more button {background:#fff4d5;color:var(--ink);border:1px solid #d5ab65;border-radius:6px;padding:4px 8px;font:inherit}
+.mb-load-more {padding:8px 13px;text-align:right}
