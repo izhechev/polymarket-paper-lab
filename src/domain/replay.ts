@@ -146,6 +146,8 @@ function replayWindow(
   let firstFillAt: number | null = null
   let firstFillSide: Side | null = null
   let cancelAt = Number.POSITIVE_INFINITY
+  let hasUnknownDirection = false
+  let hasKnownDirection = false
 
   for (const trade of trades) {
     if (trade.atMs < window.quoteAtMs || trade.atMs > window.exit.atMs) continue
@@ -155,8 +157,15 @@ function replayWindow(
     const bid = side === 'UP' ? window.quote.upBid : window.quote.downBid
     const state = side === 'UP' ? up : down
 
-    // A touch is not a fill: a print must trade at or through our bid.
+    // Model a resting bid using only SELL prints on this exact token.
+    // No queue credit for a BUY, missing direction or complementary trade.
     if (trade.price > bid + EPSILON) continue
+    if (trade.direction !== 'SELL' && trade.direction !== 'BUY') {
+      hasUnknownDirection = true
+      continue
+    }
+    hasKnownDirection = true
+    if (trade.direction !== 'SELL') continue
     if (state.remaining <= EPSILON) continue
 
     // Once one side fills, the other quote is cancelled after the grace period
@@ -191,6 +200,11 @@ function replayWindow(
       firstFillSide = side
       cancelAt = trade.atMs + Math.max(0, settings.pairGraceMs) + Math.max(0, settings.cancelLatencyMs)
     }
+  }
+
+  // A legacy recording with no usable directions cannot establish a no-fill.
+  if (hasUnknownDirection && !hasKnownDirection) {
+    return excludedResult(window, 'Trade direction unavailable at or below the bids', reservedCash)
   }
 
   const pairs = Math.min(up.filled, down.filled)

@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import './index.css'
 import './citrus-controls.css'
 import './citrus-results.css'
+import './live.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

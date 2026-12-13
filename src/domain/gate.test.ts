@@ -7,6 +7,7 @@ import type { Trade } from './types'
 const through = (atMs: number, side: 'UP' | 'DOWN', size: number): Trade => ({
   atMs,
   side,
+  direction: 'SELL',
   price: 0.49,
   size,
 })

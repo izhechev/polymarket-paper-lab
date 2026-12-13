@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Bitcoin,
@@ -62,11 +62,14 @@ import {
   Toggle,
 } from '@/ui/components'
 import { ResultsTable } from '@/ui/ResultsTable'
+import { Discovery } from '@/ui/Discovery'
+import { HypeLive } from '@/ui/HypeLive'
+import { MarketBoard } from '@/ui/MarketBoard'
+import { LiveDashboard } from '@/ui/LiveDashboard'
 import { MethodSources } from '@/ui/MethodSources'
 
 type Status = 'empty' | 'loading' | 'ready' | 'error'
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}sample-capture.json`
 
 const GATE_VISUAL: Record<GateState, { tone: 'amber' | 'blue' | 'red' | 'green' | 'grey'; icon: typeof FlaskConical; label: string }> = {
   sample: { tone: 'amber', icon: FlaskConical, label: 'Sample' },
@@ -76,7 +79,23 @@ const GATE_VISUAL: Record<GateState, { tone: 'amber' | 'blue' | 'red' | 'green' 
   pending: { tone: 'grey', icon: CircleDashed, label: 'Pending' },
 }
 
+const liveEnabled = import.meta.env.MODE === 'live'
+
 export default function App() {
+  const [page, setPage] = useState(() => location.hash)
+  const discovery = liveEnabled && page === '#strategies'
+  const hype = liveEnabled && page === '#hype'
+  const marketBoard = liveEnabled && page === '#markets'
+  const isLive = liveEnabled && (!page || page === '#live' || discovery || hype || marketBoard)
+  useEffect(() => {
+    const navigate = () => setPage(location.hash)
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useEffect(() => {
+    if (!page || page === '#live' || page === '#hype' || page === '#markets' || page === '#strategies' || page === '#lab') window.scrollTo(0, 0)
+    else document.getElementById(page.slice(1))?.scrollIntoView()
+  }, [page])
   const [capture, setCapture] = useState<Capture | null>(null)
   const [status, setStatus] = useState<Status>('empty')
   const [error, setError] = useState<string | null>(null)
@@ -98,7 +117,7 @@ export default function App() {
 
   const applyText = useCallback((text: string, name: string | null) => {
     const result = parseCaptureText(text)
-    if (result.ok) {
+    if (result.ok && result.capture.source === 'recorded') {
       setCapture(result.capture)
       setFileName(name)
       setError(null)
@@ -106,26 +125,10 @@ export default function App() {
     } else {
       setCapture(null)
       setFileName(null)
-      setError(result.error)
+      setError(result.ok ? 'Choose a recorded BTC capture. Synthetic captures are disabled.' : result.error)
       setStatus('error')
     }
   }, [])
-
-  const loadSample = useCallback(async () => {
-    setStatus('loading')
-    setError(null)
-    try {
-      const res = await fetch(SAMPLE_URL)
-      if (!res.ok) throw new Error(`Sample fetch failed: HTTP ${res.status}`)
-      const text = await res.text()
-      applyText(text, 'sample-capture.json (synthetic)')
-    } catch (e) {
-      setCapture(null)
-      setFileName(null)
-      setError(e instanceof Error ? e.message : 'Could not load the sample capture.')
-      setStatus('error')
-    }
-  }, [applyText])
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -166,13 +169,13 @@ export default function App() {
     [handleFile],
   )
 
-  const isSample = capture?.source === 'synthetic'
 
   return (
     <div className="shell">
-      <Header status={status} isSample={isSample} />
+      <Header status={status} live={isLive} page={page} />
 
-      <main className="main">
+      <main className={isLive ? "main live-main" : "main"}>
+        {marketBoard ? <MarketBoard /> : discovery ? <Discovery /> : hype ? <HypeLive /> : isLive ? <LiveDashboard /> : (
         <div className="container stack">
           <Hero gateState={gate?.state ?? null} capture={capture} status={status} />
 
@@ -187,7 +190,6 @@ export default function App() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
               onPick={() => fileInput.current?.click()}
-              onSample={loadSample}
             />
           )}
 
@@ -198,17 +200,10 @@ export default function App() {
               <CaptureBar
                 capture={capture}
                 fileName={fileName}
-                isSample={isSample}
                 onClear={clear}
                 onReplace={() => fileInput.current?.click()}
               />
 
-              {isSample && (
-                <NoticeBanner>
-                  <strong>Synthetic sample.</strong> {capture.notice || 'Generated data, not Polymarket market data.'}{' '}
-                  Results below exercise the engine and must not be read as evidence about the market.
-                </NoticeBanner>
-              )}
 
               <GateCard gate={gate} />
 
@@ -234,7 +229,7 @@ export default function App() {
                 id="replay"
                 kicker="03 · Replay"
                 title="Replay controls"
-                desc="Deterministic paper fills. A price touch is not a fill; the queue must clear first. The conservative run doubles the estimated queue."
+                desc="Only reported sells of the same outcome at or below our bid can clear the queue. The conservative run doubles the estimated queue."
                 action={
                   <Segmented
                     ariaLabel="Replay run kind"
@@ -270,9 +265,10 @@ export default function App() {
             <MethodSources />
           </Section>
         </div>
+        )}
       </main>
 
-      <Footer />
+      <Footer ready={status === 'ready'} />
 
       <input
         ref={fileInput}
@@ -291,7 +287,7 @@ export default function App() {
 
 /* ---------------- header ---------------- */
 
-function Header({ status, isSample }: { status: Status; isSample: boolean }) {
+function Header({ status, live, page }: { status: Status; live: boolean; page: string }) {
   return (
     <header className="header">
       <div className="container header-inner">
@@ -304,25 +300,32 @@ function Header({ status, isSample }: { status: Status; isSample: boolean }) {
           </span>
           <span className="brand-text">
             <span className="brand-title">Polymarket Paper Lab</span>
-            <span className="brand-sub">BTC 5m · market-making research</span>
+            <span className="brand-sub">{liveEnabled ? 'Crypto · paper research' : 'BTC · market-making research'}</span>
           </span>
         </div>
-        <nav className="nav" aria-label="Sections">
-          <a href="#capture">Capture</a>
-          <a href="#market">Market</a>
-          <a href="#replay">Replay</a>
-          <a href="#results">Results</a>
-          <a href="#method">Method</a>
+        <nav className={liveEnabled ? 'nav paper-nav' : 'nav'} aria-label="Sections">
+          {liveEnabled && <a aria-current={!page || page === '#live' ? 'page' : undefined} href="#live">BTC<span className="nav-extra"> live</span></a>}
+          {liveEnabled && <a aria-current={page === '#hype' ? 'page' : undefined} href="#hype">HYPE<span className="nav-extra"> live</span></a>}
+          {liveEnabled && <a aria-current={page === '#markets' ? 'page' : undefined} href="#markets">Markets</a>}
+          {liveEnabled && <a aria-current={page === '#strategies' ? 'page' : undefined} href="#strategies">Strategies</a>}
+          <a aria-current={!live && page !== '#method' ? 'page' : undefined} href="#lab">Replay<span className="nav-extra"> lab</span></a>
+          {!live && status === 'ready' && <>
+            <a className="lab-link" href="#capture">Capture</a>
+            <a className="lab-link" href="#market">Market</a>
+            <a className="lab-link" href="#replay">Controls</a>
+            <a className="lab-link" href="#results">Results</a>
+          </>}
+          <a aria-current={page === '#method' ? 'page' : undefined} href="#method">Method</a>
         </nav>
         <div className="header-spacer" />
         <div className="header-badges">
           <Badge tone="green" dot>
             <ShieldCheck size={12} /> Paper only
           </Badge>
-          {status === 'ready' && (
+          {!live && status === 'ready' && (
             <span className="badge-hide-sm">
-              <Badge tone={isSample ? 'amber' : 'blue'} dot>
-                {isSample ? 'Synthetic sample' : 'Recorded'}
+              <Badge tone="blue" dot>
+                Recorded
               </Badge>
             </span>
           )}
@@ -383,14 +386,12 @@ function LoadCard({
   onDragLeave,
   onDrop,
   onPick,
-  onSample,
 }: {
   dragging: boolean
   onDragOver: (e: React.DragEvent) => void
   onDragLeave: () => void
   onDrop: (e: React.DragEvent) => void
   onPick: () => void
-  onSample: () => void
 }) {
   return (
     <Card className="card-pad">
@@ -400,13 +401,10 @@ function LoadCard({
             <Database size={16} /> Load a capture
           </div>
           <p className="section-desc" style={{ marginBottom: 16 }}>
-            Explore the synthetic sample or open a recorded BTC capture. Your file is processed in this browser.
+            Open a recorded BTC capture. Your file is processed in this browser.
           </p>
           <div className="load-actions">
-            <button type="button" className="btn btn-primary" onClick={onSample}>
-              <FlaskConical size={16} /> Load sample capture
-            </button>
-            <button type="button" className="btn" onClick={onPick}>
+            <button type="button" className="btn btn-primary" onClick={onPick}>
               <Upload size={16} /> Attach capture JSON
             </button>
           </div>
@@ -464,20 +462,18 @@ function LoadingState() {
 function CaptureBar({
   capture,
   fileName,
-  isSample,
   onClear,
   onReplace,
 }: {
   capture: Capture
   fileName: string | null
-  isSample: boolean
   onClear: () => void
   onReplace: () => void
 }) {
   return (
     <Card className="card-pad" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '14px 20px' }}>
-      <Badge tone={isSample ? 'amber' : 'blue'} dot>
-        {isSample ? 'Synthetic sample' : 'Recorded capture'}
+      <Badge tone="blue" dot>
+        Recorded capture
       </Badge>
       <span className="mono" style={{ fontSize: 13, color: 'var(--text-2)' }}>{fileName ?? 'capture.json'}</span>
       <span className="cell-sub">
@@ -667,7 +663,7 @@ function ReplaySection({
       <div className="card-body">
         <div className="provenance-line">
           <ProvenanceTag kind="assumption" />
-          <span>Every fill/exit input below is a model assumption, not a venue fact. The public book exposes price and size only. There is no queue rank.</span>
+          <span>The public book does not show our queue position. The model ignores buys and trades with unknown direction when estimating fills.</span>
         </div>
 
         <div className="preset-row">
@@ -694,8 +690,7 @@ function ReplaySection({
         {runKind === 'conservative' && (
           <div style={{ margin: '4px 0 16px' }}>
             <NoticeBanner>
-              Conservative run: the estimated queue ahead is doubled ({settings.queueAheadShares * 2} shares).
-              Fills are harder to earn; this is the required pessimistic check.
+              The conservative run doubles the estimated queue to {settings.queueAheadShares * 2} shares.
             </NoticeBanner>
           </div>
         )}
@@ -703,7 +698,7 @@ function ReplaySection({
         <div className="control-grid">
           <RangeField
             label="Queue ahead (estimate)"
-            hint="Shares resting ahead of us at the quote price. A print must clear this before we fill."
+            hint="Sellers must trade through these shares before our bid can fill."
             value={settings.queueAheadShares}
             min={0}
             max={100}
@@ -713,7 +708,7 @@ function ReplaySection({
           />
           <Toggle
             label="Allow partial fills"
-            hint="When off, a print must fill the whole remaining quote size or it does not fill at all."
+            hint="When off, a single eligible sale must cover the entire remaining bid after the queue clears."
             checked={settings.allowPartialFills}
             onChange={(v) => update({ allowPartialFills: v })}
           />
@@ -849,7 +844,7 @@ function ResultsSection({
           <div className="stat-grid">
             <Stat label="Paired" value={formatInt(summary.paired)} sub="both sides filled" tone="positive" />
             <Stat label="One-sided" value={formatInt(summary.oneSided)} sub="directional exposure" tone="accent" />
-            <Stat label="No fill" value={formatInt(summary.noFills)} sub="queue never cleared" />
+            <Stat label="No fill" value={formatInt(summary.noFills)} sub="neither bid filled" />
             <Stat label="Excluded" value={formatInt(summary.excluded)} sub="uncertain / unpriceable" tone="negative" />
             <Stat label="Completion" value={formatPct(summary.completionRate)} sub="paired / filled attempts" tag="modelled" />
             <Stat label="Break-even completion" value={formatPct(summary.breakEvenCompletionRate)} sub="arithmetic, not observed" tag="modelled" />
@@ -912,7 +907,7 @@ function ResultsSection({
 
 /* ---------------- footer ---------------- */
 
-function Footer() {
+function Footer({ ready }: { ready: boolean }) {
   return (
     <footer className="footer">
       <div className="container footer-inner">
@@ -924,7 +919,7 @@ function Footer() {
         <div className="footer-links">
           <a href="https://docs.polymarket.com/llms.txt" target="_blank" rel="noreferrer noopener">Polymarket docs</a>
           <a href="#method">Method &amp; sources</a>
-          <a href="#results">Results</a>
+          {ready ? <a href="#results">Results</a> : <a href="#lab">Import capture</a>}
         </div>
       </div>
     </footer>

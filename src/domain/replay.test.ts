@@ -6,6 +6,7 @@ import type { Trade } from './types'
 const through = (atMs: number, side: 'UP' | 'DOWN', size: number, price = 0.49): Trade => ({
   atMs,
   side,
+  direction: 'SELL',
   price,
   size,
 })
@@ -125,6 +126,75 @@ describe('replayCapture: one-sided exposure', () => {
 })
 
 describe('replayCapture: fill rules', () => {
+  it('ignores buys at and below the bid on both tokens, even with no queue', () => {
+    const w = makeWindow({
+      trades: [
+        { ...through(10_000, 'UP', 200), direction: 'BUY' },
+        { ...through(12_000, 'DOWN', 200, 0.47), direction: 'BUY' },
+      ],
+    })
+    const summary = replayCapture(makeCapture([w]), settings({ queueAheadShares: 0 }), 'base')
+    expect(summary.results[0]).toMatchObject({ windowClass: 'none', fills: [], entryCost: 0, net: 0 })
+  })
+
+  it('only same-token sales deplete the queue or add to partial fills', () => {
+    const w = makeWindow({
+      trades: [
+        { ...through(10_000, 'UP', 15), direction: 'BUY' },
+        { ...through(11_000, 'UP', 15), direction: null },
+        through(12_000, 'UP', 20, 0.48),
+        { ...through(13_000, 'UP', 60), direction: 'BUY' },
+        through(14_000, 'UP', 3),
+      ],
+    })
+    const capture = makeCapture([w])
+    const base = replayCapture(capture, settings(), 'base').results[0]!
+    expect(base.fills).toEqual([
+      { atMs: 12_000, side: 'UP', size: 2, price: 0.49 },
+      { atMs: 14_000, side: 'UP', size: 3, price: 0.49 },
+    ])
+    expect(base.downFilled).toBe(0)
+    expect(replayCapture(capture, settings(), 'conservative').noFills).toBe(1)
+  })
+
+  it('starts cancellation only at the first qualifying sale that fills the bid', () => {
+    const w = makeWindow({
+      trades: [
+        { ...through(6_000, 'UP', 100), direction: 'BUY' },
+        { ...through(7_000, 'UP', 100), direction: null },
+        through(20_000, 'DOWN', 28),
+        through(30_249, 'UP', 20),
+        through(30_250, 'UP', 8),
+      ],
+    })
+    const result = replayCapture(makeCapture([w]), settings(), 'base').results[0]!
+    expect(result.fills).toEqual([
+      { atMs: 20_000, side: 'DOWN', size: 10, price: 0.49 },
+      { atMs: 30_249, side: 'UP', size: 2, price: 0.49 },
+    ])
+  })
+
+  it('excludes trades missing all usable directions without counting them as no-fills', () => {
+    const w = makeWindow({
+      trades: [
+        through(1_000, 'UP', 60), // before quote
+        through(6_000, 'DOWN', 60, 0.50), // above bid
+        { atMs: 8_000, side: 'UP', price: 0.49, size: 60 }, // legacy trade
+        { ...through(9_000, 'DOWN', 60), direction: null },
+      ],
+    })
+    const summary = replayCapture(makeCapture([w]), settings(), 'base')
+    expect(summary).toMatchObject({ excluded: 1, noFills: 0, windowsScored: 0, net: 0 })
+    expect(summary.results[0]!.excludedReason).toMatch(/direction unavailable/)
+  })
+
+  it('keeps no-fill windows when no trades can reach an active bid', () => {
+    const w = makeWindow({
+      trades: [{ atMs: 290_000, side: 'DOWN', price: 0.40, size: 100 }],
+    })
+    expect(replayCapture(makeCapture([w]), settings(), 'base').noFills).toBe(1)
+  })
+
   it('treats a price touch as not a fill', () => {
     const w = makeWindow({ trades: [through(20_000, 'UP', 40, 0.5)] }) // above the 0.49 bid
     const summary = replayCapture(makeCapture([w]), settings(), 'base')

@@ -40,14 +40,14 @@ function window(id: string, overrides: Partial<CaptureWindow>): CaptureWindow {
 
 const paired = window('example-paired', {
   trades: [
-    { atMs: 20_000, side: 'UP', price: UP_BID, size: 40 },
-    { atMs: 25_000, side: 'DOWN', price: DOWN_BID, size: 40 },
+    { atMs: 20_000, side: 'UP', direction: 'SELL', price: UP_BID, size: 40 },
+    { atMs: 25_000, side: 'DOWN', direction: 'SELL', price: DOWN_BID, size: 40 },
   ],
 })
 
 const oneSided = window('example-one-sided', {
   outcome: 'DOWN',
-  trades: [{ atMs: 20_000, side: 'UP', price: UP_BID, size: 40 }],
+  trades: [{ atMs: 20_000, side: 'UP', direction: 'SELL', price: UP_BID, size: 40 }],
 })
 
 const capture: Capture = {

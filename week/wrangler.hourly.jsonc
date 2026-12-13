@@ -1,0 +1,20 @@
+{
+  "name": "paper-lab-btc-hourly-261212",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-10",
+  "vars": {"ARM":"hourly"},
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "WEEK", "class_name": "Week" },
+      { "name": "WINDOWS", "class_name": "MarketWindow" }
+    ]
+  },
+  "exports": {
+    "Week": { "type": "durable-object", "storage": "sqlite" },
+    "MarketWindow": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "paper-lab-captures" }],
+  "observability": {"enabled":false}
+}

@@ -52,7 +52,7 @@ function depth(base, spread, sizeScale) {
 function makeTrades(pattern) {
   const trades = []
   const t = (atMs, side, price, size) =>
-    trades.push({ atMs: Math.round(atMs), side, price: round(price), size: round(size, 1) })
+    trades.push({ atMs: Math.round(atMs), side, direction: 'SELL', price: round(price), size: round(size, 1) })
 
   if (pattern === 'paired') {
     // Both sides trade through the bid inside the grace period.

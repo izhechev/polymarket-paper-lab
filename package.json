@@ -6,10 +6,13 @@
   "description": "Paper-only research workbench for a two-sided BTC five-minute market-making experiment.",
   "scripts": {
     "dev": "vite",
+    "live": "tsc -b && vite build --mode live && vite preview --config dashboard/live.config.mjs",
+    "hype:local": "tsc -b && vite build --mode live --outDir node_modules/.cache/paper-live/hype-dist && PAPER_HYPE_LOCAL=1 vite preview --config dashboard/live.config.mjs --outDir node_modules/.cache/paper-live/hype-dist --bypass-lock",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint src scripts",
     "test": "vitest run",
+    "test:live": "vitest run --config vite.config.ts week src/domain dashboard",
     "test:watch": "vitest",
     "preview": "vite preview",
     "sample": "node scripts/generate-sample.mjs"

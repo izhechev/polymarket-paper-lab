@@ -7,7 +7,7 @@
  */
 
 export const CAPTURE_SCHEMA_VERSION = '0.1' as const
-export const ENGINE_VERSION = '0.1.0' as const
+export const ENGINE_VERSION = '0.2.0' as const
 
 export type Side = 'UP' | 'DOWN'
 export type Outcome = 'UP' | 'DOWN'
@@ -25,7 +25,10 @@ export interface DepthLevel {
 export interface Trade {
   /** Milliseconds after the window opens. */
   atMs: number
+  /** The outcome token on which this trade printed. */
   side: Side
+  /** Reported trade direction. Older recordings may omit it. */
+  direction?: 'BUY' | 'SELL' | null
   price: number
   size: number
 }

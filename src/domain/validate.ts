@@ -5,6 +5,7 @@ import type {
   DepthLevel,
   Outcome,
   Side,
+  Trade,
   WindowBook,
   WindowExit,
   WindowHealth,
@@ -109,7 +110,7 @@ function windowAt(value: unknown, path: string): CaptureWindow {
   }
 
   if (!Array.isArray(value.trades)) fail(`${path}.trades`, 'expected an array')
-  const trades = value.trades.map((trade, index) => {
+  const trades = value.trades.map((trade, index): Trade => {
     if (!isRecord(trade)) fail(`${path}.trades[${index}]`, 'expected an object')
     const side = stringAt(trade.side, `${path}.trades[${index}].side`)
     if (side !== 'UP' && side !== 'DOWN') {
@@ -118,6 +119,7 @@ function windowAt(value: unknown, path: string): CaptureWindow {
     return {
       atMs: numberAt(trade.atMs, `${path}.trades[${index}].atMs`, 0),
       side: side as Side,
+      direction: trade.direction === 'BUY' || trade.direction === 'SELL' ? trade.direction : null,
       price: numberAt(trade.price, `${path}.trades[${index}].price`, 0, 1),
       size: numberAt(trade.size, `${path}.trades[${index}].size`, 0),
     }

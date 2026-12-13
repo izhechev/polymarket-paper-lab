@@ -1,8 +1,5 @@
-import { BookOpen, Calculator, ExternalLink, ShieldAlert } from 'lucide-react'
+import { BookOpen, ExternalLink, ShieldAlert } from 'lucide-react'
 import type { Provenance } from '@/domain/types'
-import { WORKED_EXAMPLE } from '@/domain/example'
-import { takerFee } from '@/domain/fees'
-import { formatMoney, formatPct } from '@/domain/format'
 import { ProvenanceTag, Card, CardHead } from './components'
 
 interface Claim {
@@ -64,13 +61,13 @@ const CLAIMS: Claim[] = [
   },
   {
     kind: 'assumption',
-    claim: 'Replay defaults: queue ahead 18 shares, pair grace 10 s, cancel latency 250 ms, exit delay 150 ms. Conservative run doubles the queue.',
-    source: 'Model defaults in this app, not findings',
+    claim: 'A bid can fill only after reported sells of the same outcome at or below our bid clear the estimated queue. Buys and trades with unknown direction never advance the queue or fill a bid.',
+    source: 'Paper replay rule for both queue settings',
   },
   {
     kind: 'assumption',
-    claim: `Illustrative break-even completion ≈ ${formatPct(WORKED_EXAMPLE.breakEvenCompletion)} (one ${formatMoney(Math.abs(WORKED_EXAMPLE.oneSidedLoss), 5)} loss consumes ${WORKED_EXAMPLE.gainsPerLoss?.toFixed(2)} pair gains of ${formatMoney(WORKED_EXAMPLE.pairGain)}). Explicitly not an observed rate.`,
-    source: 'Worked example derived from the engine (arithmetic, not data)',
+    claim: 'Replay defaults: queue ahead 18 shares, pair grace 10 s, cancel latency 250 ms, exit delay 150 ms. Conservative run doubles the queue.',
+    source: 'Model defaults in this app, not findings',
   },
   {
     kind: 'unknown',
@@ -97,8 +94,8 @@ const SOURCES = [
 ]
 
 const LIMITATIONS = [
+  'The public order book cannot tell us our exact place in line. A reported sale cannot prove that our bid would have filled.',
   'A single 24-hour capture cannot establish profitability. The gate never advances on one run.',
-  'The bundled capture is synthetic and clearly marked. It exercises the engine; it is not market data.',
   'Paper only: no wallet, no order signing, no trading, no private keys or secrets in this repo.',
   'The settlement finding is limited to the inspected December 5m contracts. Read other series per market.',
   'Latency measurements are unauthenticated and sit inside ~15 ms clock uncertainty.',
@@ -136,31 +133,6 @@ export function MethodSources() {
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHead title="Worked example" icon={<Calculator size={16} />} action={<ProvenanceTag kind="assumption" />} />
-        <div className="card-body">
-          <p className="field-hint" style={{ marginBottom: 12 }}>
-            Illustrative arithmetic derived from the engine, not data, not a result. Inputs: bid
-            {' '}{WORKED_EXAMPLE.upBid} Up + {WORKED_EXAMPLE.downBid} Down, {WORKED_EXAMPLE.size} shares per side,
-            exit at {WORKED_EXAMPLE.exitPrice}, taker rate {WORKED_EXAMPLE.feeRate}.
-          </p>
-          <div className="worked-example">
-            <div className="we-line">
-              <span className="we-label">Both sides fill &amp; merge</span>
-              <span className="we-math">{WORKED_EXAMPLE.size} × (1 − {WORKED_EXAMPLE.upBid} − {WORKED_EXAMPLE.downBid}) = +{formatMoney(WORKED_EXAMPLE.pairGain)}</span>
-            </div>
-            <div className="we-line">
-              <span className="we-label">One side exits at {WORKED_EXAMPLE.exitPrice}</span>
-              <span className="we-math">{formatMoney(WORKED_EXAMPLE.size * WORKED_EXAMPLE.exitPrice)} − {formatMoney(takerFee(WORKED_EXAMPLE.size, WORKED_EXAMPLE.exitPrice, WORKED_EXAMPLE.feeRate), 5)} fee − {formatMoney(WORKED_EXAMPLE.size * WORKED_EXAMPLE.upBid)} = {formatMoney(WORKED_EXAMPLE.oneSidedLoss, 5)}</span>
-            </div>
-            <div className="we-line">
-              <span className="we-label">Break-even completion</span>
-              <span className="we-math">≈ {formatPct(WORKED_EXAMPLE.breakEvenCompletion)} · one loss consumes {WORKED_EXAMPLE.gainsPerLoss?.toFixed(2)} pair gains</span>
-            </div>
           </div>
         </div>
       </Card>
